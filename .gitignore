@@ -1,10 +1,29 @@
+# Local data and runtime files
 rpms.db
-*.db
-*.db-wal
-*.db-shm
+rpms.db-*
 logs/
 backups/
+assets/uploads/
+*.log
+
+# Python
 __pycache__/
+*.pyc
+
+# Mobile runtime data
+mobile/exports/
+work/
+*.apk
 dist/
 build/
-.env
+*.spec
+
+# Android build outputs
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/.idea/
+android/build_log*.txt
+*.keystore
+*.jks

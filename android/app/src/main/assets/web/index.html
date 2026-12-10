@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#090D16">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Rento</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div id="login" class="login hidden">
+  <div class="login-card">
+    <div class="brand">
+      <div class="brand-mark">R</div>
+      <div>
+        <h1>Rento</h1>
+        <p id="login-sub">إدارة العقارات والإيجارات</p>
+      </div>
+    </div>
+    <form id="login-form" autocomplete="on">
+      <label class="lbl" for="login-pass">كلمة المرور</label>
+      <input id="login-pass" name="password" type="password" autocomplete="current-password" required>
+      <button type="submit" class="btn primary big" id="login-btn">دخول</button>
+    </form>
+    <button type="button" class="btn ghost big hidden" id="login-bio" style="margin-top:8px"></button>
+    <div class="login-foot">
+      <button type="button" class="link" id="login-lang">English</button>
+      <span class="muted" id="login-ver" dir="ltr"></span>
+    </div>
+  </div>
+</div>
+
+<div id="app" class="app hidden">
+  <header class="topbar">
+    <div class="topbar-side">
+      <button class="icon-btn" id="btn-settings" aria-label="Settings"></button>
+      <button class="icon-btn" id="btn-logout" aria-label="Logout"></button>
+    </div>
+    <div class="topbar-title" id="page-title">Rento</div>
+    <div class="topbar-side left">
+      <span class="sync-pill" id="sync-pill"></span>
+    </div>
+  </header>
+
+  <main id="view" class="view"></main>
+
+  <nav id="bottomnav" class="bottomnav"></nav>
+</div>
+
+<div id="sheet-backdrop" class="backdrop hidden">
+  <div id="sheet" class="sheet" role="dialog" aria-modal="true"></div>
+</div>
+
+<div id="toast" class="toast hidden"></div>
+<div id="loading" class="loading hidden"><div class="spinner"></div></div>
+
+<script src="app.js"></script>
+</body>
+</html>

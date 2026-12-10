@@ -1,34 +1,69 @@
-# Rento Desktop
+# Rento — إدارة العقارات والإيجارات
 
-Rento is an Arabic and English Windows app for property management, rent collection, and reporting. It uses Tkinter and SQLite.
+تطبيق عربي/إنجليزي لإدارة العقارات والوحدات والمستأجرين والعقود والمدفوعات، مع تقارير PDF وExcel ومزامنة سحابية اختيارية. يعمل على **ويندوز** و**أندرويد** من نفس محرك المحاسبة.
 
-## Available development history
+Rento is an Arabic/English property-management app for Windows and Android sharing one accounting engine: properties, units, tenants, contracts, payments, PDF/Excel reports, and optional cloud sync.
 
-| Edition | Source | Changes |
+## الميزات
+
+- عقارات ووحدات ومستأجرون وعقود ومدفوعات، مع أرصدة متأخرة وتنبيهات انتهاء العقود.
+- لوحة تحكم مالية: المحصل، المتأخر، إيراد العقود، ضريبة القيمة المضافة.
+- تقارير PDF عربية (كشف مستأجر / عقار / عقد) وتقرير Excel.
+- مزامنة سحابية اختيارية (Supabase) تُضبط من داخل التطبيق.
+- على أندرويد: دخول بكلمة المرور فقط، فتح بالبصمة، مشاركة التقارير عبر واتساب، أزرار اتصال وواتساب من كارت المستأجر، وتحديث التطبيق من داخل الإعدادات.
+
+## التحديث من داخل التطبيق (أندرويد)
+
+من **الإعدادات ← تحديث التطبيق ← التحقق من التحديث**: يقرأ التطبيق أحدث إصدار منشور هنا على GitHub (Releases)، وإذا وُجد إصدار أحدث ينزّل ملف APK ويفتح شاشة التثبيت مباشرة. أول مرة قد يطلب النظام السماح بالتركيب من هذا التطبيق.
+
+## الإصدارات
+
+| الإصدار | المنصة | أبرز التغييرات |
 | --- | --- | --- |
-| Original desktop version | history/original/rento.py | Core property and tenant records, contracts, payments, fiscal years, and report export. |
-| 2.7 | history/2.7/rento.py | Collections dashboard, search and sorting, and clearer Arabic and English tables. |
-| 3.0 | rento.py | Split login screen, horizontal navigation, two-column forms, report tabs, and property occupancy bars. |
+| 1.0 | ويندوز | النسخة الأصلية: عقارات، مستأجرون، عقود، مدفوعات، سنوات مالية، تصدير تقارير |
+| 2.7 | ويندوز | لوحة تحصيلات، بحث وفرز، جداول أوضح بالعربية والإنجليزية |
+| 3.0 | ويندوز | شاشة دخول مستقلة، تنقل أفقي، نماذج بعمودين، تبويبات تقارير، أشرطة إشغال العقارات |
+| 3.1 | أندرويد | أول إصدار للهاتف: نفس محرك المحاسبة داخل WebView مع خادم محلي |
+| 3.2 | أندرويد | كشوف PDF للمستأجر/العقار/العقد، ومشاركة الملفات مع واتساب وباقي التطبيقات |
+| 3.3 | أندرويد | رسالة واضحة «كلمة المرور الحالية غير صحيحة» بدل خطأ داخلي، وإصلاح حفظ كلمة المرور |
+| 3.4 | أندرويد | زرا «اتصال» و«واتساب» في كارت المستأجر يفتحان الهاتف وواتساب فعليًا |
+| 3.5 | أندرويد | تذكّر تسجيل الدخول لمدة 30 يومًا (لا كتابة كلمة المرور كل مرة) |
+| 3.6 | أندرويد | الدخول بكلمة المرور فقط (بدون اسم مستخدم) وفتح التطبيق بالبصمة |
+| 3.7 | أندرويد | تحديث التطبيق من داخل الإعدادات عبر GitHub، وإصلاح تغطية شريط التنقل للشاشة في الوضع الأفقي |
 
-These snapshots begin with the desktop source supplied for this project.
+مصدر نسخ سطح المكتب الأصلية (قبل 3.0) محفوظ في `Rento-Desktop-History.zip`. ملفات APK المنشورة متاحة من صفحة **Releases**. نسخة سطح المكتب 3.0 متاحة أيضًا كإصدار.
 
-## Windows build
+## تشغيل نسخة ويندوز
 
-Install 64-bit Python with Tkinter. In PowerShell, from this directory:
+يتطلب Python 64-bit مع Tkinter:
 
 ```powershell
 python -m pip install pyinstaller reportlab arabic-reshaper python-bidi pillow
 python rento.py
-python -m PyInstaller --onefile --windowed --name Rento-3.0 rento.py
 ```
 
-The build produces dist/Rento-3.0.exe. Install tkcalendar before building if you want a date picker. The PDF exporter can use Windows Arabic-compatible fonts. To bundle Amiri, put amiri.ttf next to the script and add `--add-data "amiri.ttf:."` to the PyInstaller command.
+لبناء ملف تنفيذي واحد:
 
-## Database and 2027 opening balances
+```powershell
+python -m PyInstaller --onefile --windowed --name Rento rento.py
+```
 
-The program stores rpms.db next to the script or executable. Back up existing data before opening it with a newer version. A fresh database requires changing the initial admin password at the first login.
+تُخزَّن البيانات في `rpms.db` بجوار الملف. خُذ نسخة احتياطية قبل فتح قاعدة بيانات قديمة بنسخة أحدث.
 
-Create fiscal year 2027 with start date 2027-01-01. Select 2027 in Fiscal Years, choose Carry Forward, and check Opening Balance in Live Balances. Run Carry Forward again if you post a late 2026 payment. It recalculates the existing opening balances.
+## بناء تطبيق أندرويد
 
-Set your own cloud project URL and publishable key in the cloud settings. The published source defaults leave these values blank. Keep real databases, logs, and credentials out of Git.
+- JDK 17، Android SDK (compileSdk 35)، NDK 28، Gradle 8.14، Chaquopy 3.11.
+- ضع مسار مفسّر Python 3.11 في `android/app/build.gradle` عند `chaquopy.defaultConfig.buildPython`، ثم:
 
+```bash
+cd android
+gradle assembleDebug
+```
+
+الناتج: `android/app/build/outputs/apk/debug/app-debug.apk` (للمعمارية arm64-v8a).
+
+بنية المشروع: `rento_core.py` (المحرك المحاسبي الكامل)، `rento.py` (واجهة ويندوز)، `mobile/` (خادم HTTP محلي + واجهة الهاتف + التصدير)، `android/` (غلاف WebView وChaquopy).
+
+## السحابة والخصوصية
+
+قاعدة البيانات وكل العمليات تبقى على جهازك. المزامنة السحابية اختيارية وتُضبط ببيانات مشروعك من إعدادات التطبيق؛ لا تُحفظ أي مفاتيح أو كلمات مرور أو قواعد بيانات حقيقية في هذا المستودع. ملفات التوقيع (keystore) تبقى محلية وليست ضمن المستودع.
