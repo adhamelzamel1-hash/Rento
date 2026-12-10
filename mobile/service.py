@@ -19,7 +19,7 @@ except ImportError:  # running from an unusual cwd
     import rento_core as core
 
 
-APP_VERSION = "3.7-android"
+APP_VERSION = "3.8-android"
 UPDATE_REPO = "adhamelzamel1-hash/Rento"
 UPDATE_API = f"https://api.github.com/repos/{UPDATE_REPO}/releases?per_page=30"
 

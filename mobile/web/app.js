@@ -174,6 +174,10 @@ function applyTheme() {
   for (const [css, key] of Object.entries(map)) if (p[key]) root.setProperty(css, p[key]);
   document.documentElement.lang = S.lang;
   document.documentElement.dir = S.lang === "ar" ? "rtl" : "ltr";
+  try {
+    const bg = p.bg || getComputedStyle(document.documentElement).getPropertyValue("--bg").trim();
+    if (bg && window.RentoApp && window.RentoApp.setBackground) window.RentoApp.setBackground(bg);
+  } catch (e) { /* native bg is cosmetic */ }
 }
 
 /* ------------------------------------------------------------------ sheet */

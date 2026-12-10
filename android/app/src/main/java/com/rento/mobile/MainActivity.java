@@ -4,6 +4,8 @@ import android.annotation.SuppressLint;
 import android.content.ClipData;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.graphics.Color;
+import android.graphics.drawable.ColorDrawable;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Environment;
@@ -25,7 +27,9 @@ import androidx.core.content.ContextCompat;
 import androidx.core.content.FileProvider;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
 import androidx.fragment.app.FragmentActivity;
 
 import com.chaquo.python.Python;
@@ -66,6 +70,10 @@ public class MainActivity extends FragmentActivity {
         web = new WebView(this);
         setContentView(web);
         web.setBackgroundColor(0xFFF1F5F9);
+        getWindow().getAttributes().layoutInDisplayCutoutMode =
+                android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+        WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
+        hideSystemBars();
         ViewCompat.setOnApplyWindowInsetsListener(web, (v, insets) -> {
             Insets bars = insets.getInsets(WindowInsetsCompat.Type.systemBars()
                     | WindowInsetsCompat.Type.displayCutout());
@@ -136,6 +144,19 @@ public class MainActivity extends FragmentActivity {
         }
     }
 
+    private void hideSystemBars() {
+        WindowInsetsControllerCompat c = WindowCompat.getInsetsController(
+                getWindow(), getWindow().getDecorView());
+        c.setSystemBarsBehavior(WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+        c.hide(WindowInsetsCompat.Type.systemBars());
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus) hideSystemBars();
+    }
+
     @Override
     protected void onPause() {
         super.onPause();
@@ -178,6 +199,17 @@ public class MainActivity extends FragmentActivity {
     }
 
     public class AppBridge {
+        @JavascriptInterface
+        public void setBackground(String color) {
+            try {
+                final int c = Color.parseColor(color.trim());
+                ui.post(() -> {
+                    web.setBackgroundColor(c);
+                    getWindow().setBackgroundDrawable(new ColorDrawable(c));
+                });
+            } catch (IllegalArgumentException ignored) { }
+        }
+
         @JavascriptInterface
         public void installUpdate(String url, String fileName) {
             new Thread(() -> {
