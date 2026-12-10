@@ -11,8 +11,8 @@ android {
         applicationId "com.rento.mobile"
         minSdk 24
         targetSdk 35
-        versionCode 38
-        versionName "3.8"
+        versionCode 39
+        versionName "3.9"
         ndkVersion "28.2.13676358"
         ndk {
             abiFilters "arm64-v8a"

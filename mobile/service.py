@@ -18,8 +18,25 @@ except ImportError:  # running from an unusual cwd
     sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
     import rento_core as core
 
+try:
+    # On Android there is no Windows DPAPI; use the Android Keystore instead so
+    # the sync password and refresh token are still stored encrypted.
+    from java import jclass as _jclass
+    _SecretStore = _jclass("com.rento.mobile.SecretStore")
 
-APP_VERSION = "3.8-android"
+    def _keystore_encrypt(text):
+        return _SecretStore.encrypt(text) if text else ""
+
+    def _keystore_decrypt(encoded):
+        return _SecretStore.decrypt(encoded) if encoded else ""
+
+    core.dpapi_encrypt = _keystore_encrypt
+    core.dpapi_decrypt = _keystore_decrypt
+except ImportError:
+    pass
+
+
+APP_VERSION = "3.9-android"
 UPDATE_REPO = "adhamelzamel1-hash/Rento"
 UPDATE_API = f"https://api.github.com/repos/{UPDATE_REPO}/releases?per_page=30"
 
@@ -883,7 +900,9 @@ def set_preferences(lang=None, theme=None, vat_rate=None, expiry_days=None):
 def cloud_status():
     return {
         "email": core.setting_get("sync_email"),
+        "key": core.setting_get("sync_key") or getattr(core, "SYNC_DEFAULT_KEY", ""),
         "url_set": bool(core.setting_get("sync_url")),
+        "has_password": bool(core.cloud_saved_password()),
         "connected": bool(core.setting_get("sync_email")) and bool(
             core.refresh_token_get() or core.cloud_saved_password()),
         "last_sync": core.setting_get("sync_last_sync"),
@@ -892,9 +911,12 @@ def cloud_status():
 
 
 def cloud_connect(url, key, email, password, remember=True, keep=True):
+    url = (url or "").strip() or core.setting_get("sync_url", getattr(core, "SYNC_DEFAULT_URL", ""))
+    key = (key or "").strip() or core.setting_get("sync_key") or getattr(core, "SYNC_DEFAULT_KEY", "")
+    email = (email or "").strip() or core.setting_get("sync_email")
+    password = password or core.cloud_saved_password()
     try:
-        return jsonable(core.cloud_connect((url or "").strip(), (key or "").strip(),
-                                           (email or "").strip(), password or "",
+        return jsonable(core.cloud_connect(url, key, email, password,
                                            remember=remember, keep=keep))
     except core.CloudError as exc:
         raise ApiError(core.cloud_error_text(exc))

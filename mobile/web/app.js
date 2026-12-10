@@ -871,9 +871,9 @@ async function renderSettings() {
       ${cloud.email ? `<div class="rowline" style="margin-top:3px"><span class="s">${esc(cloud.email)}</span>
         <span class="s">${esc(L("lastSync"))}: ${esc(cloud.last_sync || "—")}</span></div>` : ""}
       <label class="lbl">${esc(L("cloudUrl"))}</label><input id="cl-url" dir="ltr" value="${esc(cloud.auto_url || "")}">
-      <label class="lbl">${esc(L("cloudKey"))}</label><input id="cl-key" dir="ltr">
+      <label class="lbl">${esc(L("cloudKey"))}</label><input id="cl-key" dir="ltr" value="${esc(cloud.key || "")}">
       <label class="lbl">${esc(L("cloudEmail"))}</label><input id="cl-email" dir="ltr" value="${esc(cloud.email || "")}" autocomplete="username">
-      <label class="lbl">${esc(L("cloudPassword"))}</label><input id="cl-pass" type="password" autocomplete="current-password">
+      <label class="lbl">${esc(L("cloudPassword"))}</label><input id="cl-pass" type="password" autocomplete="current-password" placeholder="${cloud.has_password ? "••••••••" : ""}">
       <div class="actions">
         <button class="btn small primary" id="cl-connect">${esc(L("connect"))}</button>
         <button class="btn small ghost" id="cl-sync">${esc(L("syncNow"))}</button>
