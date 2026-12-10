@@ -1,0 +1,10 @@
+rpms.db
+*.db
+*.db-wal
+*.db-shm
+logs/
+backups/
+__pycache__/
+dist/
+build/
+.env
