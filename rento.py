@@ -130,7 +130,7 @@ class RPMSApp:
     def __init__(self, root, user):
         self.root = root
         self.user = user
-        root.title(f"RENTO 3 - {user['full_name']}")
+        root.title(f"RENTO 4 - {user['full_name']}")
         root.configure(bg=TH["bg"])
         self.fullscreen = bool(root.attributes("-fullscreen"))
         if self.fullscreen:
@@ -2340,6 +2340,40 @@ class RPMSApp:
         def renew(tree):
             s = tree.selection()
             if s: self.renew_contract_dialog(tree.item(s[0])["values"][0], after=self.contracts)
+        def renew_many(tree):
+            s = tree.selection()
+            if not s: return
+            valid, blocked = [], []
+            for item in s:
+                r = q1("SELECT * FROM contracts WHERE id=?", (tree.item(item)["values"][0],))
+                if not r: continue
+                if r["status"] == "ملغي":
+                    blocked.append((r["contract_no"], t("cannot_renew_cancelled"))); continue
+                plan = renewal_plan(r)
+                if not plan:
+                    blocked.append((r["contract_no"], t("renew_need_end"))); continue
+                valid.append((r, plan))
+            if not valid:
+                messagebox.showwarning(t("error"), t("renew_many_none"), parent=self.root); return
+            if not messagebox.askyesno(t("renew_many"), t("renew_many_confirm") % len(valid), parent=self.root):
+                return
+            done = 0
+            for r, plan in valid:
+                payload = {k: r[k] for k in (
+                    "contract_type", "unit_id", "tenant_id", "landlord_name", "rent", "apply_vat",
+                    "vat_inclusive", "vat_rate", "cycle", "due_timing", "deposit", "notes")}
+                payload.update(plan); payload["status"] = "نشط"
+                try:
+                    save_contract_record(payload, self.user["id"], None, renewed_from=r["uid"])
+                    done += 1
+                except ValueError as exc:
+                    blocked.append((r["contract_no"], str(exc)))
+            msg = t("renew_many_done") % done if done else ""
+            if blocked:
+                detail = "\n".join(f"• {no}: {why}" for no, why in blocked[:8])
+                msg = (msg + "\n\n" if msg else "") + t("renew_many_failed") % (len(blocked), detail)
+            (messagebox.showinfo if done else messagebox.showwarning)(t("renew_many"), msg, parent=self.root)
+            self.contracts()
         def delete(tree):
             s = tree.selection()
             if not s: return
@@ -2360,7 +2394,7 @@ class RPMSApp:
             finally:
                 con.close()
             self.contracts()
-        self.make_table(f"📄 {t('contracts')}", [("id", t('id'), 50), ("no", t('contract'), 100), ("vat", t('vat'), 110), ("total", t('total_after_vat'), 160), ("status", t('status'), 90), ("party", t('party'), 210), ("unit", t('unit'), 155), ("period", t('period'), 180), ("type", t('type'), 85)], [crow(r) for r in rows], add, edit, delete, extra_tree=[(f"🔄 {t('renew_contract')}", renew, "#0891B2")])
+        self.make_table(f"📄 {t('contracts')}", [("id", t('id'), 50), ("no", t('contract'), 100), ("vat", t('vat'), 110), ("total", t('total_after_vat'), 160), ("status", t('status'), 90), ("party", t('party'), 210), ("unit", t('unit'), 155), ("period", t('period'), 180), ("type", t('type'), 85)], [crow(r) for r in rows], add, edit, delete, extra_tree=[(f"🔄 {t('renew_contract')}", renew, "#0891B2"), (f"⇄ {t('renew_many')}", renew_many, "#0E7490")])
 
     def payments(self):
         self.set_active_page("payments")

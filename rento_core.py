@@ -721,6 +721,11 @@ TRANSLATIONS["ar"].update({
     "expiring_contracts": "عقود تنتهي قريباً", "expiring_none": "لا توجد عقود تنتهي خلال %s يوم.",
     "days_left": "المتبقي (يوم)", "renew_selected": "تجديد المحدد", "expiry_window": "المدة",
     "double_click_renew": "انقر نقراً مزدوجاً على عقد لتجديده.",
+    "renew_many": "تجديد عدة عقود",
+    "renew_many_confirm": "تجديد %s عقد بالمحدد؟ سيُنشأ لكل عقد مجدد بنفس الشروط.",
+    "renew_many_none": "لا يوجد عقد صالح للتجديد في التحديد.",
+    "renew_many_done": "تم تجديد %s عقد.",
+    "renew_many_failed": "%s عقد لم يُجدَّد:\n%s",
     "audit_تصدير Excel": "تصدير Excel", "audit_استيراد بيانات": "استيراد بيانات"
 })
 TRANSLATIONS["en"].update({
@@ -742,6 +747,11 @@ TRANSLATIONS["en"].update({
     "expiring_contracts": "Contracts expiring soon", "expiring_none": "No contracts expire within %s days.",
     "days_left": "Days left", "renew_selected": "Renew selected", "expiry_window": "Window",
     "double_click_renew": "Double-click a contract to renew it.",
+    "renew_many": "Renew multiple",
+    "renew_many_confirm": "Renew %s selected contracts? Each gets a new renewed contract with the same terms.",
+    "renew_many_none": "No renewable contract in the selection.",
+    "renew_many_done": "Renewed %s contracts.",
+    "renew_many_failed": "%s contracts were not renewed:\n%s",
     "audit_تصدير Excel": "Export Excel", "audit_استيراد بيانات": "Import data"
 })
 
