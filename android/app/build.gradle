@@ -11,8 +11,8 @@ android {
         applicationId "com.rento.mobile"
         minSdk 24
         targetSdk 35
-        versionCode 39
-        versionName "3.9"
+        versionCode 40
+        versionName "4.0"
         ndkVersion "28.2.13676358"
         ndk {
             abiFilters "arm64-v8a"
@@ -48,6 +48,14 @@ tasks.register("stagePython", Copy) {
 }
 tasks.matching { it.name.startsWith("merge") && it.name.endsWith("PythonSources") }.configureEach {
     dependsOn "stagePython"
+}
+
+tasks.register("stageWeb", Copy) {
+    from("../../mobile/web")
+    into("src/main/assets/web")
+}
+tasks.matching { it.name.startsWith("merge") && it.name.endsWith("Assets") }.configureEach {
+    dependsOn "stageWeb"
 }
 
 chaquopy {

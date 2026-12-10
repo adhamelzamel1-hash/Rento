@@ -293,3 +293,22 @@ label.lbl { pointer-events: none; }
 
 .kpi-line { display: flex; justify-content: space-between; padding: 6px 0; font-size: 14px; }
 .kpi-line .v { font-weight: 700; direction: ltr; unicode-bidi: plaintext; }
+
+/* ---------- bulk selection ---------- */
+
+.bulkbar {
+  position: sticky; top: 0; z-index: 5;
+  display: flex; gap: 8px; align-items: center;
+  background: var(--panel); border: 1px solid var(--card-border);
+  border-radius: 12px; padding: 8px 10px; margin: 0 0 10px;
+}
+.bulkbar .count { flex: 1; font-size: 13px; color: var(--muted); }
+.bulkbar .count b { color: var(--text); }
+
+.pick {
+  display: inline-flex; width: 20px; height: 20px; margin-inline-end: 8px;
+  border: 2px solid var(--input-border); border-radius: 6px; vertical-align: -4px;
+}
+.pick.on { background: var(--accent); border-color: var(--accent); align-items: center; justify-content: center; }
+.pick.on::after { content: "✓"; color: #fff; font-size: 13px; line-height: 1; }
+.card.picked { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }

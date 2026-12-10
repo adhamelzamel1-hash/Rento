@@ -1,20 +1,67 @@
-# Rento — إدارة العقارات والإيجارات
+# Rento — إدارة العقارات والإيجارات · Property Management
 
 تطبيق عربي/إنجليزي لإدارة العقارات والوحدات والمستأجرين والعقود والمدفوعات، مع تقارير PDF وExcel ومزامنة سحابية اختيارية. يعمل على **ويندوز** و**أندرويد** من نفس محرك المحاسبة.
 
-Rento is an Arabic/English property-management app for Windows and Android sharing one accounting engine: properties, units, tenants, contracts, payments, PDF/Excel reports, and optional cloud sync.
+An Arabic/English property-management app for Windows and Android sharing one accounting engine: properties, units, tenants, contracts, payments, PDF/Excel reports, and optional cloud sync.
+
+**[العربية](#العربية)** · **[English](#english)**
+
+## لقطات من التطبيق · Screenshots
+
+> كل الأسماء والمبالغ في الصور **بيانات تجريبية وهمية** لأغراض العرض.
+>
+> All names and amounts in these screenshots are **fake demo data**.
+
+<table>
+  <tr>
+    <td align="center"><img src="docs/screenshots/01-login.png" width="220" alt="تسجيل الدخول Login"><br>تسجيل الدخول · Login</td>
+    <td align="center"><img src="docs/screenshots/02-dashboard.png" width="220" alt="لوحة التحكم Dashboard"><br>لوحة التحكم · Dashboard</td>
+    <td align="center"><img src="docs/screenshots/04-properties.png" width="220" alt="العقارات Properties"><br>العقارات والوحدات · Properties</td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/screenshots/04-tenants.png" width="220" alt="المستأجرون Tenants"><br>المستأجرون · Tenants</td>
+    <td align="center"><img src="docs/screenshots/05-contracts.png" width="220" alt="العقود Contracts"><br>العقود · Contracts</td>
+    <td align="center"><img src="docs/screenshots/06-contracts-bulk.png" width="220" alt="تجديد عدة عقود Bulk renew"><br>تجديد عدة عقود · Bulk renew</td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/screenshots/06b-contract-detail.png" width="220" alt="تفاصيل العقد Contract detail"><br>تفاصيل العقد والجدول · Contract detail</td>
+    <td align="center"><img src="docs/screenshots/04-payments.png" width="220" alt="المدفوعات Payments"><br>المدفوعات · Payments</td>
+    <td align="center"><img src="docs/screenshots/07-reports.png" width="220" alt="التقارير Reports"><br>التقارير · Reports</td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/screenshots/08-settings.png" width="220" alt="الإعدادات Settings"><br>الإعدادات · Settings</td>
+  </tr>
+</table>
+
+---
+
+# العربية
 
 ## الميزات
 
 - عقارات ووحدات ومستأجرون وعقود ومدفوعات، مع أرصدة متأخرة وتنبيهات انتهاء العقود.
 - لوحة تحكم مالية: المحصل، المتأخر، إيراد العقود، ضريبة القيمة المضافة.
 - تقارير PDF عربية (كشف مستأجر / عقار / عقد) وتقرير Excel.
-- مزامنة سحابية اختيارية (Supabase) تُضبط من داخل التطبيق.
-- على أندرويد: دخول بكلمة المرور فقط، فتح بالبصمة، مشاركة التقارير عبر واتساب، أزرار اتصال وواتساب من كارت المستأجر، وتحديث التطبيق من داخل الإعدادات.
+- مزامنة سحابية اختيارية (Supabase) تُضبط من داخل التطبيق، وتتذكر بياناتك بعد أول اتصال.
+- تجديد عقد واحد، أو **تجديد عدة عقود دفعة واحدة** بتحديد أي بطاقات تريدها من صفحة العقود.
+- على أندرويد: دخول بكلمة المرور فقط، فتح بالبصمة، ملء الشاشة، مشاركة التقارير عبر واتساب، أزرار اتصال وواتساب من كارت المستأجر، تحديث التطبيق من داخل الإعدادات، وعند الخروج يسألك: **مزامنة وخروج أم خروج بدون مزامنة**.
 
 ## التحديث من داخل التطبيق (أندرويد)
 
 من **الإعدادات ← تحديث التطبيق ← التحقق من التحديث**: يقرأ التطبيق أحدث إصدار منشور هنا على GitHub (Releases)، وإذا وُجد إصدار أحدث ينزّل ملف APK ويفتح شاشة التثبيت مباشرة. أول مرة قد يطلب النظام السماح بالتركيب من هذا التطبيق.
+
+## إعداد المزامنة السحابية (Supabase)
+
+المزامنة اختيارية. الخطوات مرة واحدة فقط لكل مشروع:
+
+1. أنشئ مشروعًا مجانيًا على [supabase.com](https://supabase.com/dashboard).
+2. من **Project Settings ← API** انسخ:
+   - **Project URL** (مثل `https://xxxx.supabase.co`)
+   - المفتاح العام **publishable / anon public** — ولا تستخدم أبدًا `service_role`.
+3. من **SQL Editor** في Supabase: الصق محتوى ملف [`supabase_setup.sql`](supabase_setup.sql) الموجود في هذا المستودع واضغط **Run**. الملف ينشئ جدول المزامنة الوحيد (`sync_records`) وسياسات الأمان (كل مستخدم يرى بياناته فقط).
+4. من **Authentication ← Users ← Add user**: أنشئ مستخدم مزامنة (بريد + كلمة مرور). إن فعّلت تسجيل الحسابات الذاتي، عطّل تأكيد البريد حتى يعمل تسجيل الدخول من التطبيق مباشرة.
+5. في التطبيق: **الإعدادات ← المزامنة السحابية** → الصق الرابط والمفتاح والبريد وكلمة المرور ← **اتصال**. بعد أول اتصال يُحفظ الرابط والمفتاح والبريد، وتُحفظ كلمة المرور مشفّرة بمفتاح الجهاز، فلا تكتبها مرة أخرى.
+6. **مزامنة الآن** ترفع تغييراتك وتنزّل تغييرات الأجهزة الأخرى. وعند الخروج من التطبيق على الهاتف يسألك: «مزامنة وخروج» أم «خروج بدون مزامنة».
 
 ## الإصدارات
 
@@ -32,6 +79,7 @@ Rento is an Arabic/English property-management app for Windows and Android shari
 | 3.7 | أندرويد | تحديث التطبيق من داخل الإعدادات عبر GitHub، وإصلاح تغطية شريط التنقل للشاشة في الوضع الأفقي |
 | 3.8 | أندرويد | عرض ملء الشاشة: إخفاء شريط الحالة وأزرار التنقل والاستفادة من كامل المساحة في الوضعين الرأسي والأفقي |
 | 3.9 | أندرويد | المزامنة السحابية تتذكر رابط المشروع والمفتاح والبريد، وكلمة المرور محفوظة مشفّرة بمفتاح الجهاز (Android Keystore) |
+| 4.0 | أندرويد | سؤال «مزامنة وخروج» عند مغادرة التطبيق، وتجديد عدة عقود بتحديد أي بطاقات، وإصلاح أزرار التأكيد (تجديد/حذف/سبب الإلغاء) التي كانت لا تنفّذ، ولقطات وشرح إعداد Supabase في README |
 
 مصدر نسخ سطح المكتب الأصلية (قبل 3.0) محفوظ في `Rento-Desktop-History.zip`. ملفات APK المنشورة متاحة من صفحة **Releases**. نسخة سطح المكتب 3.0 متاحة أيضًا كإصدار.
 
@@ -64,8 +112,105 @@ gradle assembleDebug
 
 الناتج: `android/app/build/outputs/apk/debug/app-debug.apk` (للمعمارية arm64-v8a).
 
-بنية المشروع: `rento_core.py` (المحرك المحاسبي الكامل)، `rento.py` (واجهة ويندوز)، `mobile/` (خادم HTTP محلي + واجهة الهاتف + التصدير)، `android/` (غلاف WebView وChaquopy).
+## بنية المشروع
+
+- `rento_core.py` — المحرك المحاسبي الكامل.
+- `rento.py` — واجهة ويندوز.
+- `mobile/` — خادم HTTP محلي + واجهة الهاتف + التصدير.
+- `android/` — غلاف WebView وChaquopy.
+- `supabase_setup.sql` — إعداد السيرفر السحابي.
 
 ## السحابة والخصوصية
 
-قاعدة البيانات وكل العمليات تبقى على جهازك. المزامنة السحابية اختيارية وتُضبط ببيانات مشروعك من إعدادات التطبيق؛ لا تُحفظ أي مفاتيح أو كلمات مرور أو قواعد بيانات حقيقية في هذا المستودع. ملفات التوقيع (keystore) تبقى محلية وليست ضمن المستودع.
+قاعدة البيانات وكل العمليات تبقى على جهازك. المزامنة السحابية اختيارية وتُضبط ببيانات مشروعك من إعدادات التطبيق؛ لا تُحفظ أي مفاتيح أو كلمات مرور أو قواعد بيانات حقيقية في هذا المستودع، ولقطات الشاشة كلها ببيانات تجريبية. ملفات التوقيع (keystore) تبقى محلية وليست ضمن المستودع.
+
+---
+
+# English
+
+## Features
+
+- Properties, units, tenants, contracts and payments, with overdue balances and contract-expiry alerts.
+- Financial dashboard: collected, overdue, contract revenue, and VAT.
+- Arabic PDF reports (tenant / property / contract statements) and an Excel report.
+- Optional cloud sync (Supabase) configured inside the app; credentials are remembered after the first connect.
+- Renew one contract, or **renew several contracts at once** by picking any cards on the Contracts page.
+- On Android: password-only login, fingerprint unlock, full screen, share reports to WhatsApp, call and WhatsApp buttons on the tenant card, in-app update from Settings, and on exit the app asks: **sync and leave, or leave without syncing**.
+
+## In-app updates (Android)
+
+Go to **Settings → App update → Check for update**: the app reads the latest version published here on GitHub (Releases) and, if newer, downloads the APK and opens the install screen directly. On the first install you may need to allow installing from this app.
+
+## Cloud sync setup (Supabase)
+
+Sync is optional. These steps are done once per project:
+
+1. Create a free project at [supabase.com](https://supabase.com/dashboard).
+2. From **Project Settings → API** copy:
+   - **Project URL** (e.g. `https://xxxx.supabase.co`)
+   - The public **publishable / anon** key — never use the `service_role` key.
+3. In **SQL Editor**, paste the contents of [`supabase_setup.sql`](supabase_setup.sql) from this repository and press **Run**. It creates the single sync table (`sync_records`) with row-level security (each user sees only their own data).
+4. Under **Authentication → Users → Add user**, create a sync user (e-mail + password). If self sign-up is enabled, disable e-mail confirmation so the app can sign in directly.
+5. In the app: **Settings → Cloud sync** → paste URL, key, e-mail and password → **Connect**. After the first connect the URL, key and e-mail are saved, and the password is stored encrypted with the device key, so you never type it again.
+6. **Sync now** pushes your changes and pulls other devices' changes. On Android, leaving the app asks whether to sync first.
+
+## Versions
+
+| Version | Platform | Highlights |
+| --- | --- | --- |
+| 1.0 | Windows | Original release: properties, tenants, contracts, payments, fiscal years, report export |
+| 2.7 | Windows | Collections dashboard, search & sort, clearer Arabic/English tables |
+| 3.0 | Windows | Standalone login screen, horizontal navigation, two-column forms, report tabs, property occupancy bars |
+| 3.1 | Android | First phone release: same accounting engine in a WebView with a local server |
+| 3.2 | Android | PDF statements for tenant / property / contract, and file sharing to WhatsApp and other apps |
+| 3.3 | Android | Clear "current password is incorrect" message instead of an internal error; password saving fixed |
+| 3.4 | Android | Call and WhatsApp buttons on the tenant card open the phone and WhatsApp for real |
+| 3.5 | Android | Login remembered for 30 days (no typing the password every time) |
+| 3.6 | Android | Password-only login (no username) and fingerprint unlock |
+| 3.7 | Android | In-app update from Settings via GitHub; fixed navigation-bar overlap in landscape |
+| 3.8 | Android | Full-screen display: status bar and navigation buttons hidden, full space used in portrait and landscape |
+| 3.9 | Android | Cloud sync remembers project URL, key and e-mail; password stored encrypted with the device key (Android Keystore) |
+| 4.0 | Android | "Sync and leave" prompt on exit, multi-select bulk contract renewal, fixed confirm buttons (renew/delete/void reason) that silently did nothing, and demo screenshots plus Supabase setup guide in the README |
+
+Source of the original desktop releases (pre-3.0) is kept in `Rento-Desktop-History.zip`. Published APKs are available on the **Releases** page. Desktop version 3.0 is also available as a release.
+
+## Running the Windows app
+
+Requires 64-bit Python with Tkinter:
+
+```powershell
+python -m pip install pyinstaller reportlab arabic-reshaper python-bidi pillow
+python rento.py
+```
+
+To build a single executable:
+
+```powershell
+python -m PyInstaller --onefile --windowed --name Rento rento.py
+```
+
+Data is stored in `rpms.db` next to the executable. Take a backup before opening an old database with a newer version.
+
+## Building the Android app
+
+- JDK 17, Android SDK (compileSdk 35), NDK 28, Gradle 8.14, Chaquopy 3.11.
+- Set the Python 3.11 interpreter path in `android/app/build.gradle` under `chaquopy.defaultConfig.buildPython`, then:
+
+```bash
+cd android
+gradle assembleDebug
+```
+
+Output: `android/app/build/outputs/apk/debug/app-debug.apk` (arm64-v8a).
+
+## Project layout
+
+- `rento_core.py` — the full accounting engine.
+- `rento.py` — the Windows UI.
+- `mobile/` — local HTTP server + phone UI + exports.
+- `android/` — WebView and Chaquopy wrapper.
+- `supabase_setup.sql` — cloud server setup.
+
+## Cloud & privacy
+
+The database and all operations stay on your device. Cloud sync is optional and configured with your own project credentials from the app settings; no keys, passwords or real databases are stored in this repository, and all screenshots use demo data. Signing files (keystore) stay local and are not part of the repository.

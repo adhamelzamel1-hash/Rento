@@ -36,7 +36,7 @@ except ImportError:
     pass
 
 
-APP_VERSION = "3.9-android"
+APP_VERSION = "4.0-android"
 UPDATE_REPO = "adhamelzamel1-hash/Rento"
 UPDATE_API = f"https://api.github.com/repos/{UPDATE_REPO}/releases?per_page=30"
 

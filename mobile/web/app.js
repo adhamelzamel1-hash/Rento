@@ -45,6 +45,11 @@ const T = {
       upd_available: "يتوفر إصدار جديد", upd_current: "أنت على أحدث إصدار",
       upd_downloading: "جارٍ تنزيل التحديث…", upd_failed: "فشل تنزيل التحديث",
       upd_ready: "تم تنزيل التحديث — أكمل التثبيت",
+      exitTitle: "الخروج من التطبيق", exitAsk: "هل تريد مزامنة بياناتك مع السحابة قبل الخروج؟",
+      exitSync: "مزامنة وخروج", exitSkip: "خروج بدون مزامنة", exitStay: "البقاء",
+      exitSyncing: "جارٍ المزامنة…",
+      bulkRenew: "تجديد عدة عقود", selectAll: "تحديد الكل", selected: "المحدد",
+      renewN: "تجديد المحدد", renewDone: "تم تجديد", renewFailed: "فشل تجديد", renewNone: "اختر عقدًا واحدًا على الأقل",
     },
     en: {
       search: "Search", exportPdf: "PDF", exportExcel: "Excel", add: "Add", save: "Save",
@@ -78,6 +83,11 @@ const T = {
       upd_available: "New version available", upd_current: "You are up to date",
       upd_downloading: "Downloading update…", upd_failed: "Update download failed",
       upd_ready: "Update downloaded — finish installing",
+      exitTitle: "Leave the app", exitAsk: "Do you want to sync your data to the cloud before leaving?",
+      exitSync: "Sync & leave", exitSkip: "Leave without syncing", exitStay: "Stay",
+      exitSyncing: "Syncing…",
+      bulkRenew: "Renew multiple", selectAll: "Select all", selected: "Selected",
+      renewN: "Renew selected", renewDone: "Renewed", renewFailed: "Failed", renewNone: "Pick at least one contract",
     },
   },
 };
@@ -213,7 +223,7 @@ function confirmSheet(message, danger = true) {
         <button class="btn ${danger ? "red" : "primary"}" id="cf-ok">${esc(L("confirm"))}</button>
         <button class="btn ghost" data-close>${esc(L("cancel"))}</button>
       </div>`);
-    el.querySelector("#cf-ok").onclick = () => { closeSheet(); resolve(true); };
+    el.querySelector("#cf-ok").onclick = () => { sheet._onClose = null; closeSheet(); resolve(true); };
     sheet._onClose = () => resolve(false);
   });
 }
@@ -230,7 +240,7 @@ function promptSheet(title, label, value = "") {
       </div>`);
     const input = el.querySelector("#pm-input");
     setTimeout(() => input.focus(), 60);
-    el.querySelector("#pm-ok").onclick = () => { const v = input.value.trim(); closeSheet(); resolve(v || null); };
+    el.querySelector("#pm-ok").onclick = () => { const v = input.value.trim(); sheet._onClose = null; closeSheet(); resolve(v || null); };
     sheet._onClose = () => resolve(null);
   });
 }
@@ -578,41 +588,89 @@ async function renderTenants() {
   });
 }
 
-async function renderContracts() {
+function renderContracts() {
   setTitle(L("contracts"));
-  const contracts = await api("/api/contracts");
-  const view = $("#view");
-  view.innerHTML = `
-    <div class="toolbar"><input id="contract-search" placeholder="${esc(L("search"))}">
-      <button class="btn primary" id="contract-add">+</button></div>
-    <div id="contract-list"></div>`;
-  const draw = (filter = "") => {
-    const f = filter.trim().toLowerCase();
-    const list = contracts.filter((c) => !f || [c.contract_no, c.party, c.unit, c.property].some((v) => String(v || "").toLowerCase().includes(f)));
-    $("#contract-list").innerHTML = list.map((c) => `
-      <div class="card tap" data-id="${c.id}">
-        <div class="rowline"><span class="t">${esc(c.contract_no)}</span>
-          <span class="badge ${c.status === "نشط" || c.status === "مجدد" ? "green" : c.status === "منتهي" ? "gray" : c.status === "ملغي" ? "red" : "amber"}">${esc(c.status_label)}</span></div>
-        <div class="rowline" style="margin-top:3px"><span class="s">${esc(c.party)} · ${esc([c.property, c.unit].filter(Boolean).join(" - "))}</span>
-          <span class="s">${esc(c.type_label)}</span></div>
-        <div class="rowline" style="margin-top:5px"><span class="s">${esc(fmtDate(c.start_date))} → ${esc(fmtDate(c.end_date))}</span>
-          <span class="t" style="direction:ltr">${money(c.total)}</span></div>
-      </div>`).join("") || `<div class="empty">${esc(L("noResults"))}</div>`;
-    $("#contract-list").querySelectorAll("[data-id]").forEach((cardEl) => {
-      cardEl.onclick = () => contractDetail(Number(cardEl.dataset.id));
-    });
-  };
-  draw();
-  $("#contract-search").oninput = (e) => draw(e.target.value);
-  $("#contract-add").onclick = () => {
-    const units = (S.boot.forms.contract.find((x) => x.key === "unit_id") || {}).options || [];
-    if (!units.length) return toast(L("need_unit"), true);
-    formSheet({
-      title: L("add") + " · " + L("contractOf"), kind: "contract",
-      initial: { status: "نشط", cycle: "سنوي", contract_type: "إيراد", apply_vat: "لا", vat_inclusive: "غير شامل" },
-      onSave: async (d) => { await api("/api/contracts", { method: "POST", body: d }); toast(L("save")); go("contracts"); },
-    });
-  };
+  return api("/api/contracts").then((contracts) => {
+    const view = $("#view");
+    let selMode = false;
+    let sel = new Set();
+    let visible = contracts;
+    view.innerHTML = `
+      <div class="toolbar"><input id="contract-search" placeholder="${esc(L("search"))}">
+        <button class="btn primary" id="contract-add">+</button></div>
+      <div class="fab-row" id="contract-bulk-row"><button class="btn ghost" id="contract-bulk">⇄ ${esc(L("bulkRenew"))}</button></div>
+      <div id="bulk-bar"></div>
+      <div id="contract-list"></div>`;
+    const drawBar = () => {
+      const bar = $("#bulk-bar");
+      if (!selMode) { bar.innerHTML = ""; return; }
+      bar.innerHTML = `
+        <div class="bulkbar">
+          <span class="count">${esc(L("selected"))}: <b>${sel.size}</b></span>
+          <button class="btn small ghost" id="sel-all">${esc(L("selectAll"))}</button>
+          <button class="btn small primary" id="sel-go">${esc(L("renewN"))}</button>
+          <button class="btn small ghost" id="sel-cancel">${esc(L("cancel"))}</button>
+        </div>`;
+      $("#sel-all").onclick = () => {
+        if (sel.size === visible.length) sel.clear();
+        else visible.forEach((c) => sel.add(c.id));
+        draw();
+      };
+      $("#sel-cancel").onclick = () => { selMode = false; sel.clear(); draw(); };
+      $("#sel-go").onclick = async () => {
+        if (!sel.size) return toast(L("renewNone"), true);
+        if (!(await confirmSheet(`${L("renewN")} (${sel.size})؟`, false))) return;
+        busy(true);
+        let ok = 0;
+        const fails = [];
+        for (const id of sel) {
+          const c = contracts.find((x) => x.id === id);
+          try { await api(`/api/contracts/${id}/renew`, { method: "POST", body: {} }); ok++; }
+          catch (err) { fails.push(`${c ? c.contract_no : id}: ${err.message}`); }
+        }
+        busy(false);
+        if (fails.length) toast(`${L("renewDone")} ${ok} · ${L("renewFailed")} ${fails.length} — ${fails[0]}`, true);
+        else toast(`${L("renewDone")} ${ok}`);
+        go("contracts");
+      };
+    };
+    const draw = (filter = "") => {
+      const f = filter.trim().toLowerCase();
+      const list = contracts.filter((c) => !f || [c.contract_no, c.party, c.unit, c.property].some((v) => String(v || "").toLowerCase().includes(f)));
+      visible = list;
+      $("#contract-bulk-row").style.display = selMode ? "none" : "";
+      $("#contract-list").innerHTML = list.map((c) => `
+        <div class="card tap ${selMode && sel.has(c.id) ? "picked" : ""}" data-id="${c.id}">
+          <div class="rowline"><span class="t">${selMode ? `<span class="pick ${sel.has(c.id) ? "on" : ""}"></span>` : ""}${esc(c.contract_no)}</span>
+            <span class="badge ${c.status === "نشط" || c.status === "مجدد" ? "green" : c.status === "منتهي" ? "gray" : c.status === "ملغي" ? "red" : "amber"}">${esc(c.status_label)}</span></div>
+          <div class="rowline" style="margin-top:3px"><span class="s">${esc(c.party)} · ${esc([c.property, c.unit].filter(Boolean).join(" - "))}</span>
+            <span class="s">${esc(c.type_label)}</span></div>
+          <div class="rowline" style="margin-top:5px"><span class="s">${esc(fmtDate(c.start_date))} → ${esc(fmtDate(c.end_date))}</span>
+            <span class="t" style="direction:ltr">${money(c.total)}</span></div>
+        </div>`).join("") || `<div class="empty">${esc(L("noResults"))}</div>`;
+      $("#contract-list").querySelectorAll("[data-id]").forEach((cardEl) => {
+        cardEl.onclick = () => {
+          const cid = Number(cardEl.dataset.id);
+          if (!selMode) return contractDetail(cid);
+          if (sel.has(cid)) sel.delete(cid); else sel.add(cid);
+          draw($("#contract-search").value);
+        };
+      });
+      drawBar();
+    };
+    draw();
+    $("#contract-search").oninput = (e) => draw(e.target.value);
+    $("#contract-bulk").onclick = () => { selMode = true; sel.clear(); draw($("#contract-search").value); };
+    $("#contract-add").onclick = () => {
+      const units = (S.boot.forms.contract.find((x) => x.key === "unit_id") || {}).options || [];
+      if (!units.length) return toast(L("need_unit"), true);
+      formSheet({
+        title: L("add") + " · " + L("contractOf"), kind: "contract",
+        initial: { status: "نشط", cycle: "سنوي", contract_type: "إيراد", apply_vat: "لا", vat_inclusive: "غير شامل" },
+        onSave: async (d) => { await api("/api/contracts", { method: "POST", body: d }); toast(L("save")); go("contracts"); },
+      });
+    };
+  });
 }
 
 async function contractDetail(id) {
@@ -1102,6 +1160,58 @@ async function doLogout() {
   try { await api("/api/logout", { method: "POST", body: {} }); } catch (e) { /* ignore */ }
   showLogin();
 }
+
+/* ------------------------------------------------------------------ exit */
+
+function nativeExit() {
+  try {
+    if (window.RentoApp && window.RentoApp.exitApp) { window.RentoApp.exitApp(); return; }
+  } catch (e) { /* not on Android */ }
+  closeSheet();
+}
+
+async function showExitSheet() {
+  let cloud = {};
+  try { cloud = await api("/api/cloud"); } catch (e) { /* optional */ }
+  if (!cloud.email) { nativeExit(); return; }
+  let syncing = false;
+  const el = sheet(`
+    <h3>${esc(L("exitTitle"))}</h3>
+    <p class="sheet-sub">${esc(L("exitAsk"))}</p>
+    <div class="form-actions" style="flex-direction:column;align-items:stretch">
+      <button class="btn primary" id="ex-sync">☁ ${esc(L("exitSync"))}</button>
+      <button class="btn ghost" id="ex-skip">${esc(L("exitSkip"))}</button>
+      <button class="btn ghost" data-close>${esc(L("exitStay"))}</button>
+    </div>`);
+  el.querySelector("#ex-skip").onclick = () => { closeSheet(); nativeExit(); };
+  el.querySelector("#ex-sync").onclick = async () => {
+    if (syncing) return;
+    syncing = true;
+    const b = el.querySelector("#ex-sync");
+    b.disabled = true;
+    b.textContent = L("exitSyncing");
+    try {
+      const r = await api("/api/cloud/sync", { method: "POST", body: {} });
+      toast(`✓ ${L("cloud_ok")} · ${r.pulled ?? 0}/${r.pushed ?? 0}`);
+      closeSheet();
+      nativeExit();
+    } catch (err) {
+      toast(err.message, true);
+      b.disabled = false;
+      b.textContent = `☁ ${L("exitSync")}`;
+    } finally { syncing = false; }
+  };
+}
+
+window.__onBack = () => {
+  const backdrop = $("#sheet-backdrop");
+  if (backdrop && !backdrop.classList.contains("hidden")) { closeSheet(); return "handled"; }
+  if (!S.user) return "exit";
+  const page = (location.hash || "#/dashboard").replace("#/", "").split("?")[0] || "dashboard";
+  if (page !== "dashboard") { location.hash = "#/dashboard"; return "handled"; }
+  showExitSheet();
+  return "handled";
+};
 
 async function bootLogin() {
   busy(true);

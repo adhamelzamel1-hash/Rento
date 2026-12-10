@@ -211,6 +211,11 @@ public class MainActivity extends FragmentActivity {
         }
 
         @JavascriptInterface
+        public void exitApp() {
+            ui.post(() -> moveTaskToBack(true));
+        }
+
+        @JavascriptInterface
         public void installUpdate(String url, String fileName) {
             new Thread(() -> {
                 File apk = null;
@@ -282,11 +287,14 @@ public class MainActivity extends FragmentActivity {
 
     @Override
     public void onBackPressed() {
-        if (web != null && web.canGoBack()) {
-            web.goBack();
-        } else {
-            super.onBackPressed();
+        if (web == null) {
+            moveTaskToBack(true);
+            return;
         }
+        web.post(() -> web.evaluateJavascript(
+                "(window.__onBack ? window.__onBack() : 'exit')", value -> {
+                    if (value == null || value.contains("exit")) moveTaskToBack(true);
+                }));
     }
 
     private void copyAssetDir(String assetPath, File dest) throws IOException {
