@@ -12,6 +12,8 @@ An Arabic/English property-management app for Windows and Android sharing one ac
 >
 > All names and amounts in these screenshots are **fake demo data**.
 
+### نسخة الهاتف · Mobile (Android)
+
 <table>
   <tr>
     <td align="center"><img src="docs/screenshots/01-login.png" width="220" alt="تسجيل الدخول Login"><br>تسجيل الدخول · Login</td>
