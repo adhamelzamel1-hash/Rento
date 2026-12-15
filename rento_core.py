@@ -1357,7 +1357,7 @@ def heal_installments():
         if not ok:
             regenerate_installments(c["id"])
 
-def all_installment_rows(tenant_id=None):
+def all_installment_rows(tenant_id=None, *, contract_id=None, con=None):
     sql = """SELECT i.contract_id, i.seq, i.due_date, i.amount, c.contract_no, c.contract_type, c.tenant_id,
                     COALESCE(t.name, c.landlord_name, '—') AS party, p.name AS prop, u.unit_no
              FROM installments i JOIN contracts c ON i.contract_id = c.id
@@ -1367,10 +1367,23 @@ def all_installment_rows(tenant_id=None):
              WHERE c.status != 'ملغي'"""
     params = []
     if tenant_id: sql += " AND c.tenant_id = ?"; params.append(tenant_id)
+    paid_sql = "SELECT contract_id, SUM(amount) AS s FROM payments WHERE COALESCE(voided,0) = 0"
+    paid_params = ()
+    if contract_id is not None:
+        sql += " AND i.contract_id = ?"
+        params.append(contract_id)
+        paid_sql += " AND contract_id = ?"
+        paid_params = (contract_id,)
     sql += " ORDER BY i.contract_id, i.due_date, i.seq"
-    pool = {r["contract_id"]: D(r["s"]) for r in q("SELECT contract_id, SUM(amount) AS s FROM payments WHERE COALESCE(voided,0) = 0 GROUP BY contract_id")}
+    paid_sql += " GROUP BY contract_id"
+    if con is not None:
+        con.row_factory = sqlite3.Row
+        read = con.execute
+    else:
+        read = q
+    pool = {r["contract_id"]: D(r["s"]) for r in read(paid_sql, paid_params)}
     today = date.today(); out = []
-    for r in q(sql, params):
+    for r in read(sql, params):
         amt = D(r["amount"]); avail = pool.get(r["contract_id"], D0)
         alloc = min(avail, amt) if avail > 0 else D0
         pool[r["contract_id"]] = avail - alloc
@@ -1386,6 +1399,26 @@ def all_installment_rows(tenant_id=None):
                     "seq": r["seq"], "due_date": r["due_date"], "due_dt": due_dt, "amount": amt, "paid": alloc,
                     "remaining": rem, "status": status, "days_late": late if status == "overdue" else 0})
     return out
+
+def collection_followup(year=None):
+    """Open rent installments due through the next seven calendar days."""
+    today = date.today()
+    horizon = today + timedelta(days=7)
+    start, end = report_period(year)
+    rows = []
+    seen = set()
+    for row in all_installment_rows():
+        if row["status"] == "paid" or row["contract_type"] == "مصروف":
+            continue
+        cid = row["contract_id"]
+        first_open = cid not in seen
+        seen.add(cid)
+        due = row["due_dt"]
+        if due > horizon or (start and due < start) or (end and due > end):
+            continue
+        rows.append({**row, "can_collect": first_open, "overdue": due < today})
+    return sorted(rows, key=lambda row: (row["due_dt"], row["contract_id"], row["seq"]))
+
 
 def report_period(year=None, start_s=None, end_s=None):
     """Fiscal-year window, unless explicit from/to dates are given."""
@@ -2736,15 +2769,34 @@ def save_contract_record(d, user_id, cid=None, renewed_from=None):
         con.close()
     return cid
 
-def save_payment_record(d, user_id, pid=None):
-    amount = pm(d["amount"])
-    if amount <= 0: raise ValueError(t("amount_positive"))
+def collection_payment_amount(value):
+    return pm(str(value).translate(str.maketrans("٫٬", ".,")))
+
+
+def save_payment_record(d, user_id, pid=None, *, installment_seq=None, expected_remaining=None):
+    amount = pm(d["amount"]) if installment_seq is None else collection_payment_amount(d["amount"])
+    if not 0 < amount < float("inf"): raise ValueError(t("amount_positive"))
     pay_s = norm_date(d["pay_date"]); due_s = norm_date(d["due_date"]) if d["due_date"] else ""
     if not pay_s: raise ValueError(t("invalid_date"))
     if d["due_date"] and not due_s: raise ValueError(t("invalid_date"))
     vals = (d["contract_id"], amount, pay_s, due_s, d["method"], d["receipt_no"], d["notes"])
     con = get_db_connection()
     try:
+        if installment_seq is not None:
+            con.execute("BEGIN IMMEDIATE")
+            first_open = next(
+                (row for row in all_installment_rows(contract_id=d["contract_id"], con=con)
+                 if row["status"] != "paid" and row["contract_type"] != "مصروف"),
+                None,
+            )
+            if (pid is not None or first_open is None or first_open["seq"] != installment_seq
+                    or first_open["due_date"] != due_s or D(amount) > first_open["remaining"]
+                    or first_open["remaining"] != D(expected_remaining)):
+                raise ValueError(
+                    "راجع أحدث رصيد وابدأ بأقدم قسط مفتوح في العقد."
+                    if CURRENT_LANG == "ar" else
+                    "Check the latest balance and start with the oldest unpaid installment."
+                )
         if pid is None:
             con.execute("INSERT INTO payments(contract_id,amount,pay_date,due_date,method,receipt_no,notes,created_at) VALUES(?,?,?,?,?,?,?,?)", vals + (now(),))
             audit(user_id, "تسجيل دفعة", f"{d['receipt_no']} | {fmt_money(D(amount))}", con=con)
@@ -3352,4 +3404,5 @@ def _parse_sort_key(val):
             pass
 
     return (2, 0, s.casefold())
+
 
