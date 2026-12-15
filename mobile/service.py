@@ -405,6 +405,13 @@ def dashboard(year=None):
             "end_date": r["end_date"], "days_left": r["days_left"], "rent": float(r["gross"]),
         } for r in expiring]),
         "expiry_days": expiry_days,
+        "collection": [{
+            "contract_id": row["contract_id"], "contract_no": row["contract_no"],
+            "seq": row["seq"], "party": row["party"], "due_date": row["due_date"],
+            "unit": " - ".join(x for x in (row["prop"], row["unit_no"]) if x) or "—",
+            "remaining": float(row["remaining"]), "can_collect": row["can_collect"],
+            "overdue": row["overdue"],
+        } for row in core.collection_followup(year)],
         "occupancy": [{"status": r["status"], "label": core.t_status(r["status"]),
                        "count": r["count"], "pct": (r["count"] / unit_total) if unit_total else 0}
                       for r in units],
@@ -754,7 +761,12 @@ def save_payment(d, user_id, pid=None):
     payload["receipt_no"] = payload.get("receipt_no") or ""
     payload["due_date"] = payload.get("due_date") or ""
     try:
-        core.save_payment_record(payload, user_id, pid)
+        seq = d.get("installment_seq")
+        expected = d.get("expected_remaining")
+        if seq is not None and (type(seq) is not int or type(payload["contract_id"]) is not int
+                                or type(expected) not in (int, float)):
+            raise ValueError(core.t("invalid_number"))
+        core.save_payment_record(payload, user_id, pid, installment_seq=seq, expected_remaining=expected)
     except ValueError as exc:
         raise ApiError(str(exc))
     return True
@@ -933,3 +945,4 @@ def export_dir(root):
     path = os.path.join(root, "exports")
     os.makedirs(path, exist_ok=True)
     return path
+

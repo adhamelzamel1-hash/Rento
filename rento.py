@@ -867,6 +867,103 @@ class RPMSApp:
             LoginWindow(self.root)
 
     # ---------- لوحة التحكم ----------
+    def dashboard_collections(self, year, side):
+        arabic = CURRENT_LANG == "ar"
+        rows = collection_followup(year)
+        panel = tk.Frame(self.content, bg=TH["card"], highlightbackground=TH["card_border"],
+                         highlightthickness=1)
+        panel.pack(fill="x", padx=30, pady=(0, 10))
+        header = tk.Frame(panel, bg=TH["card"])
+        header.pack(fill="x", padx=12, pady=6)
+        tk.Label(header, text="متابعة التحصيل" if arabic else "Rent collection",
+                 bg=TH["card"], fg=TH["text"],
+                 font=("Segoe UI", get_font_size(11), "bold")).pack(side=side, padx=5)
+        columns = ("party", "unit", "contract", "due", "balance")
+        body = tk.Frame(panel, bg=TH["card"])
+        tree = ttk.Treeview(body, columns=columns, show="headings", height=4, selectmode="browse",
+                            displaycolumns=columns[::-1] if arabic else columns)
+        for column, label, width in zip(columns, (t("party"), t("unit"), t("contract"),
+                                                 t("due_date"), t("remaining")), (160, 175, 100, 105, 105)):
+            tree.heading(column, text=label)
+            tree.column(column, width=width, anchor="center")
+        selected_rows = {}
+        opposite = "left" if side == "right" else "right"
+
+        def collect():
+            selection = tree.selection()
+            if selection and selected_rows[selection[0]]["can_collect"]:
+                self.collect_dashboard_payment(selected_rows[selection[0]])
+
+        def update_action(event=None):
+            selection = tree.selection()
+            eligible = selection and selected_rows[selection[0]]["can_collect"]
+            action.configure(state="normal" if eligible else "disabled")
+            hint.configure(text=(
+                "سدّد أقدم قسط مفتوح في العقد أولاً" if arabic else "Collect the oldest unpaid installment first"
+            ) if selection and not eligible else "")
+
+        action = tk.Button(header, text="تسجيل دفعة" if arabic else "Record payment",
+                           command=collect, bg=TH["accent"], fg="white", bd=0, padx=12, pady=4)
+        if "payments" in self.menu_buttons:
+            action.pack(side=opposite)
+            tree.bind("<<TreeviewSelect>>", update_action)
+        hint = tk.Label(header, bg=TH["card"], fg=TH["muted"])
+        hint.pack(side=opposite, padx=6)
+
+        body.pack(fill="x", padx=12, pady=(0, 8))
+        tree.pack(side="left", fill="x", expand=True)
+        scroll = ttk.Scrollbar(body, orient="vertical", command=tree.yview)
+        scroll.pack(side="right", fill="y")
+        tree.configure(yscrollcommand=scroll.set)
+
+        def show(overdue):
+            tree.delete(*tree.get_children())
+            selected_rows.clear()
+            for row in rows:
+                if row["overdue"] != overdue:
+                    continue
+                unit = " · ".join(part for part in (row["prop"], row["unit_no"]) if part) or "—"
+                item = tree.insert("", "end", values=(row["party"], unit, row["contract_no"],
+                                                       row["due_date"], fmt_money(row["remaining"])))
+                selected_rows[item] = row
+            update_action()
+            if not selected_rows:
+                hint.configure(text=t("no_data"))
+
+        for overdue, label in ((True, "أقساط متأخرة" if arabic else "Overdue installments"),
+                               (False, "خلال ٧ أيام" if arabic else "Next 7 days")):
+            total = sum((row["remaining"] for row in rows if row["overdue"] == overdue), D0)
+            tk.Button(header, text=f"{label} · {fmt_money(total)}",
+                      command=lambda value=overdue: show(value), bd=0, padx=9, pady=4,
+                      bg=TH["btn2"], fg=TH["text"]).pack(side=side, padx=3)
+        show(any(row["overdue"] for row in rows))
+
+    def collect_dashboard_payment(self, row):
+        arabic = CURRENT_LANG == "ar"
+        balance = row["remaining"]
+        fields = self.payment_fields([])[1:]
+        fields = [field for field in fields if field["key"] != "due_date"]
+
+        def preview(data):
+            amount = D(collection_payment_amount(data["amount"]))
+            return [
+                (t("due_date"), row["due_date"], TH["text"]),
+                (t("remaining"), fmt_money(balance), TH["text"]),
+                ("المتبقي بعد الدفعة" if arabic else "Remaining after payment",
+                 fmt_money(balance - amount) if 0 < amount <= balance else "—", TH["accent"]),
+            ]
+
+        def save(data):
+            data.update(contract_id=row["contract_id"], due_date=row["due_date"])
+            save_payment_record(data, self.user["id"], installment_seq=row["seq"],
+                                expected_remaining=balance)
+            self.root.after_idle(self.dashboard)
+
+        title = "تسجيل دفعة" if arabic else "Record payment"
+        self.open_form(f"{title} · {row['party']} · {row['contract_no']}", fields,
+                       {"amount": str(balance), "method": "نقدي", "pay_date": today_s()},
+                       save, summary_fn=preview)
+
     def dashboard(self):
         self.set_active_page("dashboard")
         expire_contracts()
@@ -929,6 +1026,8 @@ class RPMSApp:
                      font=("Segoe UI", get_font_size(10))).pack(anchor=anc)
             tk.Label(card, text=fmt_money(value), bg=TH["card"], fg=TH["text"],
                      font=("Segoe UI", get_font_size(17), "bold")).pack(anchor=anc, pady=(4, 0))
+
+        self.dashboard_collections(year, side)
 
         work_area = tk.Frame(self.content, bg=TH["bg"])
         work_area.pack(fill="both", expand=True, padx=26, pady=(2, 14))
@@ -2396,15 +2495,23 @@ class RPMSApp:
             self.contracts()
         self.make_table(f"📄 {t('contracts')}", [("id", t('id'), 50), ("no", t('contract'), 100), ("vat", t('vat'), 110), ("total", t('total_after_vat'), 160), ("status", t('status'), 90), ("party", t('party'), 210), ("unit", t('unit'), 155), ("period", t('period'), 180), ("type", t('type'), 85)], [crow(r) for r in rows], add, edit, delete, extra_tree=[(f"🔄 {t('renew_contract')}", renew, "#0891B2"), (f"⇄ {t('renew_many')}", renew_many, "#0E7490")])
 
+    def payment_fields(self, contracts):
+        def contract_label(c):
+            base = f"{c['contract_no']} ({t_type(c['contract_type'])})"
+            return f"{c['party']} · {base}" if c["party"] and c["party"] != "—" else base
+        return [
+            {"key": "contract_id", "label": t('contract'), "type": "combo", "combo_width": 46, "options": [(contract_label(c), c["id"]) for c in contracts]},
+            {"key": "amount", "label": t('amount'), "type": "entry", "default": "0"}, {"key": "pay_date", "label": t('date'), "type": "date", "default": today_s()},
+            {"key": "due_date", "label": t('due_date'), "type": "date"}, {"key": "method", "label": t('method'), "type": "combo", "options": [("نقدي", "نقدي"), ("تحويل بنكي", "تحويل بنكي"), ("شيك", "شيك"), ("شبكة", "شبكة")]},
+            {"key": "receipt_no", "label": t('receipt_no'), "type": "entry"}, {"key": "notes", "label": t('notes'), "type": "text"}
+        ]
+
     def payments(self):
         self.set_active_page("payments")
         contracts = q("""SELECT c.id, c.contract_no, c.contract_type, COALESCE(t.name, c.landlord_name, '—') AS party
                          FROM contracts c LEFT JOIN tenants t ON c.tenant_id=t.id ORDER BY c.id DESC""")
         if not contracts:
             messagebox.showinfo(t("error"), t("need_contract")); return
-        def contract_label(c):
-            base = f"{c['contract_no']} ({t_type(c['contract_type'])})"
-            return f"{c['party']} · {base}" if c["party"] and c["party"] != "—" else base
         sort_opts = [
             (t('sort_entry_order'), "entry"),
             (t('sort_pay_desc'), "pay_desc"),
@@ -2414,12 +2521,7 @@ class RPMSApp:
         if sort_key not in [v for _, v in sort_opts]: sort_key = "entry"
         order_by = {"entry": "p.id DESC", "pay_desc": "p.pay_date DESC, p.id DESC", "pay_asc": "p.pay_date ASC, p.id ASC"}[sort_key]
         rows = q(f"SELECT p.id, c.contract_no, c.contract_type, COALESCE(t.name, c.landlord_name, '—'), p.amount, p.pay_date, p.due_date, p.method, p.receipt_no, COALESCE(p.voided,0), p.void_reason FROM payments p LEFT JOIN contracts c ON p.contract_id=c.id LEFT JOIN tenants t ON c.tenant_id=t.id ORDER BY {order_by}")
-        fields = [
-            {"key": "contract_id", "label": t('contract'), "type": "combo", "combo_width": 46, "options": [(contract_label(c), c["id"]) for c in contracts]},
-            {"key": "amount", "label": t('amount'), "type": "entry", "default": "0"}, {"key": "pay_date", "label": t('date'), "type": "date", "default": today_s()},
-            {"key": "due_date", "label": t('due_date'), "type": "date"}, {"key": "method", "label": t('method'), "type": "combo", "options": [("نقدي", "نقدي"), ("تحويل بنكي", "تحويل بنكي"), ("شيك", "شيك"), ("شبكة", "شبكة")]},
-            {"key": "receipt_no", "label": t('receipt_no'), "type": "entry"}, {"key": "notes", "label": t('notes'), "type": "text"}
-        ]
+        fields = self.payment_fields(contracts)
 
         def save_payment(d, pid=None):
             save_payment_record(d, self.user["id"], pid)
