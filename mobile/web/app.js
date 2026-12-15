@@ -271,8 +271,9 @@ function fieldControl(spec, value) {
   return `<input id="${id}" type="${type}" inputmode="${inputmode}" data-key="${esc(spec.key)}" value="${esc(value ?? "")}">`;
 }
 
-function formSheet({ title, sub, kind, initial = {}, onSave }) {
-  const specs = (S.boot.forms && S.boot.forms[kind]) || [];
+function formSheet({ title, sub, kind, initial = {}, locked = [], preview, onSave }) {
+  const specs = ((S.boot.forms && S.boot.forms[kind]) || [])
+    .filter((spec) => !locked.includes(spec.key));
   const values = { ...initial };
   const fields = specs.map((spec) => {
     let v = values[spec.key];
@@ -283,13 +284,21 @@ function formSheet({ title, sub, kind, initial = {}, onSave }) {
     <h3>${esc(title)}</h3>
     ${sub ? `<div class="sheet-sub">${esc(sub)}</div>` : ""}
     <div class="form-grid">${fields}</div>
+    ${preview ? '<div class="sheet-sub" data-preview aria-live="polite"></div>' : ""}
     <div class="form-actions">
       <button class="btn primary" id="form-save">${esc(L("save"))}</button>
       <button class="btn ghost" data-close>${esc(L("cancel"))}</button>
     </div>`);
+  if (preview) {
+    const amount = el.querySelector('[data-key="amount"]');
+    const update = () => { el.querySelector("[data-preview]").textContent = preview(amount.value); };
+    amount.inputMode = "decimal";
+    amount.addEventListener("input", update);
+    update();
+  }
   el.querySelector("#form-save").onclick = async (e) => {
     const btn = e.currentTarget;
-    const data = {};
+    const data = { ...initial };
     el.querySelectorAll("[data-key]").forEach((input) => {
       const key = input.dataset.key;
       if (input.dataset.kind === "json") {
@@ -359,7 +368,7 @@ window.addEventListener("hashchange", () => {
 async function renderDashboard() {
   const year = S.cache.dashYear || "";
   const d = await api(`/api/dashboard${year ? `?year=${year}` : ""}`);
-  S.cache.dashYear = d.year || "";
+  S.cache.dashYear = d.year || "all";
   setTitle(L("dashboard"));
   const years = [`<button class="chip ${!d.year ? "active" : ""}" data-year="all">${esc(L("all_years"))}</button>`]
     .concat(d.years.map((y) => `<button class="chip ${y === d.year ? "active" : ""}" data-year="${y}">${y}</button>`));
@@ -382,6 +391,7 @@ async function renderDashboard() {
       <div class="kpi"><div class="k">${esc(L("overdue_total"))}</div><div class="v red">${money(d.metrics.overdue)}</div></div>
       <div class="kpi"><div class="k">${esc(L("net_collected"))}</div><div class="v">${money(d.metrics.net)}</div></div>
     </div>
+    <section id="dash-collection"></section>
     <div class="card" style="margin-top:10px">
       <div class="rowline"><span class="t">${esc(lblDash("financial"))}</span></div>
       <div class="kpi-line"><span class="muted">${esc(L("revenue_exvat"))}</span><span class="v">${money(d.metrics.rev_net)}</span></div>
@@ -397,6 +407,7 @@ async function renderDashboard() {
       <span class="sub">${esc(L("expiringIn"))} ${d.expiry_days} ${esc(L("days"))}</span></div>
     ${exp || `<div class="empty">${esc(L("none"))}</div>`}
   `;
+  renderDashboardCollection(view.querySelector("#dash-collection"), d.collection || []);
   view.querySelectorAll("[data-year]").forEach((b) => {
     b.onclick = () => {
       S.cache.dashYear = b.dataset.year === "all" ? "all" : Number(b.dataset.year);
@@ -405,6 +416,76 @@ async function renderDashboard() {
   });
   view.querySelectorAll("[data-contract]").forEach((c) => {
     c.onclick = () => contractDetail(Number(c.dataset.contract));
+  });
+}
+
+function renderDashboardCollection(section, rows) {
+  const ar = document.documentElement.lang === "ar";
+  const labels = {
+    title: ar ? "متابعة التحصيل" : "Rent collection",
+    overdue: ar ? "أقساط متأخرة" : "Overdue installments",
+    upcoming: ar ? "خلال ٧ أيام" : "Next 7 days",
+    first: ar ? "سدّد أقدم قسط مفتوح في العقد أولاً" : "Collect the oldest unpaid installment first",
+    after: ar ? "المتبقي بعد الدفعة" : "Remaining after payment",
+    saved: ar ? "تم تسجيل الدفعة" : "Payment recorded",
+  };
+  const groups = { overdue: rows.filter((row) => row.overdue), upcoming: rows.filter((row) => !row.overdue) };
+  const active = S.cache.collectionFilter || (groups.overdue.length ? "overdue" : "upcoming");
+  section.innerHTML = `
+    <div class="section-title"><h2>${esc(labels.title)}</h2></div>
+    <div class="chips">
+      ${Object.entries(groups).map(([key, items]) => `
+        <button class="chip ${key === active ? "active" : ""}" data-collection="${key}"
+          aria-pressed="${key === active}">${esc(labels[key])} · ${money(items.reduce((sum, row) => sum + row.remaining, 0))}</button>
+      `).join("")}
+    </div>
+    <div style="max-height:22rem;overflow:auto">
+      ${groups[active].map((row, index) => `
+        <div class="card">
+          <div class="rowline"><span class="t">${esc(row.party)}</span>
+            <span class="badge ${row.overdue ? "red" : "amber"}">${money(row.remaining)}</span></div>
+          <div class="rowline"><span class="s">${esc(row.unit)} · ${esc(row.contract_no)}</span>
+            <span class="s">${esc(fmtDate(row.due_date))}</span></div>
+          <div class="actions">
+            ${row.can_collect
+              ? `<button class="btn small primary" data-collect="${index}">${esc(L("addPayment"))}</button>`
+              : `<span class="s">${esc(labels.first)}</span>`}
+          </div>
+        </div>`).join("") || `<div class="empty">${esc(L("none"))}</div>`}
+    </div>`;
+  section.querySelectorAll("[data-collection]").forEach((button) => {
+    button.onclick = () => {
+      S.cache.collectionFilter = button.dataset.collection;
+      renderDashboardCollection(section, rows);
+      section.querySelector('[aria-pressed="true"]').focus();
+    };
+  });
+  section.querySelectorAll("[data-collect]").forEach((button) => {
+    button.onclick = () => {
+      const row = groups[active][Number(button.dataset.collect)];
+      formSheet({
+        title: L("addPayment") + " · " + row.contract_no,
+        sub: [row.party, row.unit, fmtDate(row.due_date), money(row.remaining)].join(" · "),
+        kind: "payment",
+        locked: ["contract_id", "due_date"],
+        initial: { contract_id: row.contract_id, due_date: row.due_date, amount: row.remaining,
+                   installment_seq: row.seq, expected_remaining: row.remaining },
+        preview: (value) => {
+          const arabic = "٠١٢٣٤٥٦٧٨٩";
+          const eastern = "۰۱۲۳۴۵۶۷۸۹";
+          const amount = Number(value.replace(/[٠-٩۰-۹]/g, (digit) => Math.max(arabic.indexOf(digit), eastern.indexOf(digit)))
+            .replace(/[٬,]/g, "").replace("٫", "."));
+          const cents = Math.round(amount * 100);
+          const remaining = Math.round(row.remaining * 100) - cents;
+          return labels.after + " · " + (cents > 0 && remaining >= 0 ? money(remaining / 100) : "—");
+        },
+        onSave: async (data) => {
+          await api("/api/payments", { method: "POST", body: data });
+          toast(labels.saved);
+          await go("dashboard");
+        },
+      });
+    };
   });
 }
 
@@ -1279,3 +1360,4 @@ $("#login-lang").onclick = async () => {
 };
 
 bootLogin();
+
