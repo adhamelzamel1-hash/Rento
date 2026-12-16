@@ -145,6 +145,15 @@ class Handler(BaseHTTPRequestHandler):
             raise ApiError(core.t("cloud_session_expired"), 401)
         return user
 
+    def _require_admin(self, user):
+        if not user or user.get("role") != "admin":
+            raise ApiError("Admin only", 403)
+
+    def _require_page(self, user, page):
+        allowed = core.ROLE_PAGES.get(user.get("role"), ["dashboard"]) if user else []
+        if page not in allowed:
+            raise ApiError("Forbidden", 403)
+
     def _guard_change(self, user):
         if user and user["must_change"]:
             raise ApiError(core.t("must_change_msg") if core.t("must_change_msg") != "must_change_msg"
@@ -211,7 +220,9 @@ class Handler(BaseHTTPRequestHandler):
             self._json({"user": user, "boot": svc.bootstrap()}, cookie=cookie)
             return
         if path == "/api/boot" and method == "GET":
-            self._json(svc.bootstrap())
+            # Full boot (forms with names, tax/fiscal settings) only with a
+            # valid session; anonymous callers get the minimal login boot.
+            self._json(svc.bootstrap(public=self._user(required=False) is None))
             return
         if path == "/api/logout" and method == "POST":
             raw = self.headers.get("Cookie") or ""
@@ -223,10 +234,24 @@ class Handler(BaseHTTPRequestHandler):
             return
 
         if path == "/api/preferences" and method == "POST":
-            # public so the login screen can switch language/theme, like the desktop
+            # Public only so the login screen can switch language/theme.
+            # Tax rate and expiry window are admin-only settings.
             data = self._body()
+            user = self._user(required=False)
+            vat_changed = (data.get("vat_rate") not in (None, "")
+                           and str(data.get("vat_rate")).strip() != core.pct_text(core.VAT_RATE_PCT))
+            expiry_changed = (data.get("expiry_days") is not None
+                              and str(data.get("expiry_days")) != core.setting_get("expiry_days", "30"))
+            if vat_changed or expiry_changed:
+                self._require_admin(user)
+            else:
+                # Unchanged sensitive fields (settings form resubmits them)
+                # are dropped so non-admins can still save lang/theme.
+                data["vat_rate"] = None
+                data["expiry_days"] = None
             boot = svc.set_preferences(data.get("lang"), data.get("theme"),
-                                       data.get("vat_rate"), data.get("expiry_days"))
+                                       data.get("vat_rate"), data.get("expiry_days"),
+                                       public=user is None)
             self._json({"boot": boot})
             return
 
@@ -254,21 +279,27 @@ class Handler(BaseHTTPRequestHandler):
         self._guard_change(user)
 
         if path == "/api/dashboard" and method == "GET":
+            self._require_page(user, "dashboard")
             raw = query.get("year", [None])[0]
             year = "ALL" if raw == "all" else _int(raw)
             self._json(svc.dashboard(year))
             return
         if path == "/api/balances" and method == "GET":
+            self._require_page(user, "live_balances")
             self._json(svc.balances())
             return
         if path == "/api/fiscal-years" and method == "GET":
+            self._require_page(user, "fiscal_years")
             self._json({"years": svc.fiscal_years(), "active": core.get_active_year()})
             return
         if path == "/api/active-year" and method == "POST":
             data = self._body()
+            if _int(data.get("year")) != core.get_active_year():
+                self._require_admin(user)
             self._json({"active": svc.set_active_year(_int(data.get("year")))})
             return
         if path == "/api/reports" and method == "GET":
+            self._require_page(user, "reports")
             raw_year = query.get("year", [None])[0]
             self._json(svc.reports(
                 query.get("kind", ["summary"])[0],
@@ -280,66 +311,88 @@ class Handler(BaseHTTPRequestHandler):
 
         # ---- cloud
         if path == "/api/cloud" and method == "GET":
+            self._require_admin(user)
             self._json(svc.cloud_status())
         elif path == "/api/cloud/connect" and method == "POST":
+            self._require_admin(user)
             data = self._body()
             self._json(svc.cloud_connect(data.get("url"), data.get("key"),
                                          data.get("email"), data.get("password"),
                                          remember=bool(data.get("remember", True)),
                                          keep=bool(data.get("keep", True))))
         elif path == "/api/cloud/sync" and method == "POST":
+            self._require_admin(user)
             self._json(svc.cloud_sync())
 
         # ---- CRUD
         elif path == "/api/properties" and method == "GET":
+            self._require_page(user, "properties")
             self._json(svc.properties())
         elif path == "/api/properties" and method == "POST":
+            self._require_page(user, "properties")
             svc.save_property(self._body(), user["id"])
             self._json({"ok": True})
         elif (m := re.fullmatch(r"/api/properties/(\d+)", path)):
+            self._require_page(user, "properties")
             self._crud_property(method, int(m.group(1)), user)
         elif path == "/api/units" and method == "GET":
+            self._require_page(user, "units")
             self._json(svc.units())
         elif path == "/api/units" and method == "POST":
+            self._require_page(user, "units")
             svc.save_unit(self._body(), user["id"])
             self._json({"ok": True})
         elif (m := re.fullmatch(r"/api/units/(\d+)", path)):
+            self._require_page(user, "units")
             self._crud_unit(method, int(m.group(1)), user)
         elif path == "/api/tenants" and method == "GET":
+            self._require_page(user, "tenants")
             self._json(svc.tenants())
         elif path == "/api/tenants" and method == "POST":
+            self._require_page(user, "tenants")
             svc.save_tenant(self._body(), user["id"])
             self._json({"ok": True})
         elif (m := re.fullmatch(r"/api/tenants/(\d+)", path)):
+            self._require_page(user, "tenants")
             self._crud_tenant(method, int(m.group(1)), user)
         elif (m := re.fullmatch(r"/api/tenants/(\d+)/opening", path)) and method == "POST":
+            self._require_page(user, "tenants")
             data = self._body()
             svc.set_opening_balance(int(m.group(1)), data.get("amount"), user["id"])
             self._json({"ok": True})
         elif path == "/api/contracts" and method == "GET":
+            self._require_page(user, "contracts")
             self._json(svc.contracts())
         elif path == "/api/contracts" and method == "POST":
+            self._require_page(user, "contracts")
             cid = svc.save_contract(self._body(), user["id"])
             self._json({"ok": True, "id": cid})
         elif (m := re.fullmatch(r"/api/contracts/(\d+)", path)):
+            self._require_page(user, "contracts")
             self._crud_contract(method, int(m.group(1)), user)
         elif (m := re.fullmatch(r"/api/contracts/(\d+)/renew", path)) and method == "POST":
+            self._require_page(user, "contracts")
             cid = svc.renew_contract(int(m.group(1)), user["id"])
             self._json({"ok": True, "id": cid})
         elif path == "/api/payments" and method == "GET":
+            self._require_page(user, "payments")
             self._json(svc.payments())
         elif path == "/api/payments" and method == "POST":
+            self._require_page(user, "payments")
             svc.save_payment(self._body(), user["id"])
             self._json({"ok": True})
         elif (m := re.fullmatch(r"/api/payments/(\d+)", path)):
+            self._require_page(user, "payments")
             self._crud_payment(method, int(m.group(1)), user)
         elif (m := re.fullmatch(r"/api/payments/(\d+)/void", path)) and method == "POST":
+            self._require_page(user, "payments")
             data = self._body()
             svc.void_payment(int(m.group(1)), data.get("reason"), user["id"])
             self._json({"ok": True})
 
         # ---- downloads
         elif path == "/api/export/xlsx" and method == "GET":
+            self._require_admin(user)  # full workbook export
             self._send_export(exporter.workbook_xlsx(EXPORT_ROOT), "xlsx")
         elif path == "/api/export/pdf" and method == "GET":
             kind = query.get("kind", ["contracts"])[0]
@@ -348,14 +401,19 @@ class Handler(BaseHTTPRequestHandler):
             to_s = query.get("to", [""])[0] or None
             ident = _int(query.get("id", [None])[0])
             if kind in ("contracts", "payments", "tenants", "units"):
+                self._require_admin(user)  # full table export
                 result = exporter.table_pdf(EXPORT_ROOT, kind)
             elif kind == "financial":
+                self._require_page(user, "reports")
                 result = exporter.financial_summary_pdf(EXPORT_ROOT, year, from_s, to_s)
             elif kind == "tenant-statement" and ident:
+                self._require_page(user, "reports")
                 result = exporter.tenant_statement_pdf(EXPORT_ROOT, ident, year, from_s, to_s)
             elif kind == "property-statement" and ident:
+                self._require_page(user, "reports")
                 result = exporter.property_statement_pdf(EXPORT_ROOT, ident, year, from_s, to_s)
             elif kind == "contract-statement" and ident:
+                self._require_page(user, "reports")
                 result = exporter.contract_statement_pdf(EXPORT_ROOT, ident)
             else:
                 raise ApiError("Unknown export")

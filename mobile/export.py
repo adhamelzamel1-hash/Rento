@@ -5,6 +5,7 @@ a temp dir; the HTTP layer serves the file and Android hands it to the share
 sheet.
 """
 import os
+from xml.sax.saxutils import escape as _xml_escape
 from datetime import datetime, date
 
 import rento_core as core
@@ -55,7 +56,9 @@ def _p(text, size=9, bold=False, color="#111827", align="right"):
     font = _FONT_BOLD if bold else _font()
     style = ParagraphStyle(name="cell", fontName=font, fontSize=size, leading=size + 3,
                            textColor=color, alignment={"right": 2, "left": 0, "center": 1}[align])
-    return Paragraph(core.shape_ar(text) if isinstance(text, str) else str(text), style)
+    # Escape user text: ReportLab Paragraph parses XML markup, so a name
+    # or note containing <, > or & must not break/inject into the PDF.
+    return Paragraph(_xml_escape(core.shape_ar(text) if isinstance(text, str) else str(text)), style)
 
 
 def _money(value):

@@ -337,7 +337,7 @@ def _expiry_days():
     return value if value in (30, 60, 90) else 30
 
 
-def bootstrap():
+def bootstrap(public=False):
     labels = {}
     for key in UI_LABEL_KEYS:
         value = core.t(key)
@@ -345,7 +345,7 @@ def bootstrap():
             labels[key] = value
     years = [{"year": r["year"], "start": r["start_date"], "end": r["end_date"]}
              for r in core.fiscal_years_list()]
-    return {
+    boot = {
         "app": {"name": "Rento", "version": APP_VERSION},
         "lang": core.CURRENT_LANG,
         "currency": core.get_currency_symbol(),
@@ -353,14 +353,22 @@ def bootstrap():
         "theme_palette": dict(core.TH),
         "themes": [{"value": k, "label": (v.get("name_ar") if core.CURRENT_LANG == "ar" else v.get("name_en")) or k}
                    for k, v in core.THEMES.items()],
+        "today": core.today_s(),
+        "labels": labels,
+        "forms": {},
+    }
+    if public:
+        # Pre-login boot: only what the login screen needs. No property /
+        # unit / tenant / contract names (forms), tax or fiscal settings.
+        return boot
+    boot.update({
         "vat_rate": core.pct_text(core.VAT_RATE_PCT),
         "expiry_days": _expiry_days(),
         "years": years,
         "active_year": core.get_active_year(),
-        "today": core.today_s(),
-        "labels": labels,
         "forms": forms(),
-    }
+    })
+    return boot
 
 
 # ---------------------------------------------------------------- dashboard
@@ -886,7 +894,7 @@ def set_active_year(year):
     return core.get_active_year()
 
 
-def set_preferences(lang=None, theme=None, vat_rate=None, expiry_days=None):
+def set_preferences(lang=None, theme=None, vat_rate=None, expiry_days=None, public=False):
     if lang in ("ar", "en"):
         core.setting_set("lang", lang)
     if theme in core.THEMES:
@@ -906,7 +914,7 @@ def set_preferences(lang=None, theme=None, vat_rate=None, expiry_days=None):
         core.setting_get("font_size", core.CURRENT_FONT_SIZE),
         core.setting_get("theme", core.CURRENT_THEME),
         core.D(core.setting_get("vat_rate", core.pct_text(core.VAT_RATE_PCT))))
-    return bootstrap()
+    return bootstrap(public=public)
 
 
 def cloud_status():
