@@ -785,6 +785,44 @@ TRANSLATIONS["en"].update({
     "audit_تحديث الختم والتوقيع": "Update stamp and signature"
 })
 
+TRANSLATIONS["ar"].update({
+    "owners": "الملاك", "owner": "المالك", "owner_statement": "كشف حساب مالك",
+    "owner_payouts": "صرفيات الملاك", "commission_pct": "نسبة العمولة %",
+    "commission": "العمولة", "gross_collected": "إجمالي المحصل",
+    "deductions": "الخصومات", "deduction": "خصم", "net_payable": "الصافي المستحق للمالك",
+    "record_payout": "تسجيل صرفية", "payout_period": "فترة الصرفية (شهر)",
+    "payout_date": "تاريخ الصرف", "payout_method": "طريقة الصرف",
+    "reference": "المرجع", "pending_status": "قيد الصرف", "paid_status": "تم الصرف",
+    "mark_paid": "تأكيد الصرف", "dup_payout": "توجد صرفية مسجلة لهذا المالك عن نفس الفترة",
+    "owner_has_properties": "لا يمكن حذف مالك مرتبط بعقارات",
+    "owner_has_payouts": "لا يمكن حذف مالك له صرفيات مسجلة",
+    "commission_invalid": "نسبة العمولة يجب أن تكون بين 0 و100",
+    "payout_negative": "العمولة والخصومات أكبر من إجمالي المحصل",
+    "period_invalid": "الفترة غير صحيحة. استخدم YYYY-MM",
+    "no_owner": "بدون مالك", "opt_نقدي": "نقدي", "opt_تحويل بنكي": "تحويل بنكي",
+    "opt_شيك": "شيك", "opt_قيد الصرف": "قيد الصرف", "opt_تم الصرف": "تم الصرف",
+})
+TRANSLATIONS["en"].update({
+    "owners": "Owners", "owner": "Owner", "owner_statement": "Owner statement",
+    "owner_payouts": "Owner payouts", "commission_pct": "Commission %",
+    "commission": "Commission", "gross_collected": "Gross collected",
+    "deductions": "Deductions", "deduction": "Deduction", "net_payable": "Net payable to owner",
+    "record_payout": "Record payout", "payout_period": "Payout period (month)",
+    "payout_date": "Payout date", "payout_method": "Payout method",
+    "reference": "Reference", "pending_status": "Pending", "paid_status": "Paid",
+    "mark_paid": "Mark paid", "dup_payout": "A payout already exists for this owner and period",
+    "owner_has_properties": "Cannot delete an owner linked to properties",
+    "owner_has_payouts": "Cannot delete an owner with recorded payouts",
+    "commission_invalid": "Commission % must be between 0 and 100",
+    "payout_negative": "Commission and deductions exceed gross collected",
+    "period_invalid": "Invalid period. Use YYYY-MM",
+    "no_owner": "No owner", "opt_نقدي": "Cash", "opt_تحويل بنكي": "Bank transfer",
+    "opt_شيك": "Cheque", "opt_قيد الصرف": "Pending", "opt_تم الصرف": "Paid",
+    "audit_إضافة مالك": "Add owner", "audit_تعديل مالك": "Edit owner",
+    "audit_حذف مالك": "Delete owner", "audit_تسجيل صرفية مالك": "Record owner payout",
+    "audit_حذف صرفية مالك": "Delete owner payout",
+})
+
 def t(key): return TRANSLATIONS.get(CURRENT_LANG, TRANSLATIONS["ar"]).get(key, key)
 def t_role(r): return t(f"role_{r}")
 
@@ -948,6 +986,8 @@ def init_db():
     CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT);
     CREATE TABLE IF NOT EXISTS fiscal_years(year INTEGER PRIMARY KEY, start_date TEXT, end_date TEXT, created_at TEXT);
     CREATE TABLE IF NOT EXISTS year_openings(year INTEGER, contract_id INTEGER, amount REAL DEFAULT 0, PRIMARY KEY(year, contract_id));
+    CREATE TABLE IF NOT EXISTS owners(id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, phone TEXT, email TEXT, commission_pct REAL DEFAULT 0, notes TEXT, created_at TEXT);
+    CREATE TABLE IF NOT EXISTS owner_payouts(id INTEGER PRIMARY KEY AUTOINCREMENT, owner_id INTEGER, period TEXT, gross REAL DEFAULT 0, commission_pct REAL DEFAULT 0, commission REAL DEFAULT 0, deductions REAL DEFAULT 0, deduction_lines TEXT, net REAL DEFAULT 0, pay_date TEXT, method TEXT, reference TEXT, status TEXT DEFAULT 'قيد الصرف', notes TEXT, created_at TEXT, FOREIGN KEY(owner_id) REFERENCES owners(id));
     CREATE INDEX IF NOT EXISTS idx_inst_contract ON installments(contract_id);
     CREATE INDEX IF NOT EXISTS idx_pay_contract ON payments(contract_id);
     CREATE INDEX IF NOT EXISTS idx_year_openings ON year_openings(year);
@@ -970,6 +1010,7 @@ def init_db():
         "ALTER TABLE users ADD COLUMN deleted INTEGER DEFAULT 0",
         "ALTER TABLE contracts ADD COLUMN vat_rate REAL DEFAULT 15",
         "ALTER TABLE contracts ADD COLUMN due_timing TEXT DEFAULT 'بداية الفترة'",
+        "ALTER TABLE properties ADD COLUMN owner_id INTEGER",
     ):
         try: c.execute(stmt)
         except sqlite3.OperationalError: pass
@@ -1016,10 +1057,16 @@ def _ensure_extended_schema():
     ex("CREATE TABLE IF NOT EXISTS fiscal_years(year INTEGER PRIMARY KEY, start_date TEXT, end_date TEXT, created_at TEXT)")
     ex("CREATE TABLE IF NOT EXISTS year_openings(year INTEGER, contract_id INTEGER, amount REAL DEFAULT 0, PRIMARY KEY(year, contract_id))")
     ex("CREATE INDEX IF NOT EXISTS idx_year_openings ON year_openings(year)")
+    ex("CREATE TABLE IF NOT EXISTS owners(id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, phone TEXT, email TEXT, commission_pct REAL DEFAULT 0, notes TEXT, created_at TEXT)")
+    ex("CREATE TABLE IF NOT EXISTS owner_payouts(id INTEGER PRIMARY KEY AUTOINCREMENT, owner_id INTEGER, period TEXT, gross REAL DEFAULT 0, commission_pct REAL DEFAULT 0, commission REAL DEFAULT 0, deductions REAL DEFAULT 0, deduction_lines TEXT, net REAL DEFAULT 0, pay_date TEXT, method TEXT, reference TEXT, status TEXT DEFAULT 'قيد الصرف', notes TEXT, created_at TEXT, FOREIGN KEY(owner_id) REFERENCES owners(id))")
+    try: ex("ALTER TABLE properties ADD COLUMN owner_id INTEGER")
+    except sqlite3.OperationalError: pass
+    ex("CREATE INDEX IF NOT EXISTS idx_payout_owner_period ON owner_payouts(owner_id, period)")
 
 DATE_COLUMNS = (("contracts", "start_date"), ("contracts", "end_date"), ("payments", "pay_date"),
                 ("payments", "due_date"), ("installments", "due_date"),
-                ("fiscal_years", "start_date"), ("fiscal_years", "end_date"))
+                ("fiscal_years", "start_date"), ("fiscal_years", "end_date"),
+                ("owner_payouts", "pay_date"))
 
 def normalize_db_dates():
     changed = 0
@@ -2446,6 +2493,21 @@ def build_export_workbook():
     ])
     sheets.append((t("vat_report"), [t("contract"), t("type"), t("party"), t("vat_rate"),
                    t("net_amount"), t("vat"), t("total")], vat_data))
+    sheets.append((t("owners"), [t("name"), t("phone"), t("email"), t("commission_pct"), t("notes")],
+                   [[r["name"], r["phone"] or "", r["email"] or "", float(D(r["commission_pct"] or 0)),
+                     r["notes"] or ""] for r in q("SELECT * FROM owners ORDER BY name")]))
+    sheets.append((t("owner_payouts"),
+                   [t("owner"), t("payout_period"), t("gross_collected"), t("commission_pct"),
+                    t("commission"), t("deductions"), t("net_payable"), t("payout_date"),
+                    t("payout_method"), t("reference"), t("status"), t("notes")],
+                   [[r["owner_name"], r["period"], float(D(r["gross"])), float(D(r["commission_pct"] or 0)),
+                     float(D(r["commission"])), float(D(r["deductions"])), float(D(r["net"])),
+                     r["pay_date"] or "", t_option(r["method"]), r["reference"] or "",
+                     t_option(r["status"]), r["notes"] or ""]
+                    for r in q("""SELECT p.*, o.name AS owner_name FROM owner_payouts p
+                                  LEFT JOIN owners o ON p.owner_id=o.id
+                                  ORDER BY p.period DESC, p.id DESC""")]))
+
     return sheets
 
 def expiring_contracts(days=30):
@@ -2917,6 +2979,186 @@ def vat_report_data(year=None):
 # ============================================================
 SYNC_DEFAULT_URL = ""
 SYNC_DEFAULT_KEY = ""
+
+# ============================================================
+#  الملاك وصرفياتهم · Owners & payouts
+# ============================================================
+
+PAYOUT_METHODS = ("نقدي", "تحويل بنكي", "شيك")
+PAYOUT_STATUSES = ("قيد الصرف", "تم الصرف")
+
+def _valid_period(period):
+    """Return (first_day, last_day) dates for a YYYY-MM period, else raise."""
+    m = re.fullmatch(r"(\d{4})-(\d{2})", str(period or "").strip())
+    if not m or not 1 <= int(m.group(2)) <= 12:
+        raise ValueError(t("period_invalid"))
+    y, mo = int(m.group(1)), int(m.group(2))
+    return date(y, mo, 1), date(y, mo, calendar.monthrange(y, mo)[1])
+
+def owner_payout_calc(gross, commission_pct, deductions=0):
+    """Pure payout math: commission on gross collected, minus deductions."""
+    gross, pct, ded = D(gross), D(commission_pct), D(deductions)
+    if pct < 0 or pct > 100:
+        raise ValueError(t("commission_invalid"))
+    commission = D(gross * pct / Decimal("100"))
+    return {"gross": gross, "commission_pct": pct, "commission": commission,
+            "deductions": ded, "net": D(gross - commission - ded)}
+
+def _deduction_lines(deductions):
+    """Normalize deduction input to ([{label, amount}], total Decimal).
+
+    Accepts a list of dicts/tuples, a single number, or None. Zero/blank
+    lines are dropped; negative lines are rejected.
+    """
+    lines = []
+    if deductions in (None, ""):
+        items = []
+    elif isinstance(deductions, (list, tuple)):
+        items = list(deductions)
+    else:
+        items = [{"label": t("deductions"), "amount": deductions}]
+    for item in items:
+        if isinstance(item, dict):
+            label, amount = item.get("label") or t("deduction"), item.get("amount")
+        elif isinstance(item, (list, tuple)) and len(item) == 2:
+            label, amount = item
+        else:
+            label, amount = t("deduction"), item
+        amount = D(amount or 0)
+        if amount < 0:
+            raise ValueError(t("amount_positive"))
+        if amount:
+            lines.append({"label": str(label).strip() or t("deduction"),
+                          "amount": float(amount)})
+    total = sum((D(x["amount"]) for x in lines), D0)
+    return lines, D(total)
+
+def owners_list():
+    return q("""SELECT o.*,
+                (SELECT COUNT(*) FROM properties WHERE owner_id=o.id) AS properties,
+                (SELECT COALESCE(SUM(net),0) FROM owner_payouts
+                 WHERE owner_id=o.id AND status='قيد الصرف') AS pending_net
+                FROM owners o ORDER BY o.name""")
+
+def save_owner(data, user_id=None, owner_id=None):
+    name = (data.get("name") or "").strip()
+    if not name:
+        raise ValueError(t("name") + "?")
+    pct = D(data.get("commission_pct") or 0)
+    if pct < 0 or pct > 100:
+        raise ValueError(t("commission_invalid"))
+    vals = (name, data.get("phone") or "", data.get("email") or "",
+            float(pct), data.get("notes") or "")
+    if owner_id is None:
+        oid = ex("INSERT INTO owners(name,phone,email,commission_pct,notes,created_at) "
+                 "VALUES(?,?,?,?,?,?)", vals + (now(),))
+        if user_id: audit(user_id, "إضافة مالك", name)
+        return oid
+    ex("UPDATE owners SET name=?,phone=?,email=?,commission_pct=?,notes=? WHERE id=?",
+       vals + (owner_id,))
+    if user_id: audit(user_id, "تعديل مالك", name)
+    return owner_id
+
+def delete_owner(owner_id, user_id=None):
+    if q1("SELECT 1 FROM properties WHERE owner_id=?", (owner_id,)):
+        raise ValueError(t("owner_has_properties"))
+    if q1("SELECT 1 FROM owner_payouts WHERE owner_id=?", (owner_id,)):
+        raise ValueError(t("owner_has_payouts"))
+    row = q1("SELECT name FROM owners WHERE id=?", (owner_id,))
+    ex("DELETE FROM owners WHERE id=?", (owner_id,))
+    if user_id: audit(user_id, "حذف مالك", f"{row['name'] if row else ''} (#{owner_id})")
+    return True
+
+def owner_statement(owner_id, period):
+    """Collected-rent statement for one owner and YYYY-MM period.
+
+    Gross is actual payments received in the period (pay_date inside the
+    month, not voided, income contracts only) on the owner's properties —
+    not billed rent. Commission uses the owner's default %.
+    """
+    owner = q1("SELECT * FROM owners WHERE id=?", (owner_id,))
+    if not owner:
+        raise ValueError(t("no_data"))
+    first, last = _valid_period(period)
+    pays = q("""SELECT p.id, p.pay_date, p.amount, p.method, p.receipt_no,
+                       c.contract_no, u.unit_no, pr.id AS property_id, pr.name AS property,
+                       COALESCE(tn.name, c.landlord_name, '—') AS party
+                FROM payments p
+                JOIN contracts c ON p.contract_id = c.id
+                JOIN units u ON c.unit_id = u.id
+                JOIN properties pr ON u.property_id = pr.id
+                LEFT JOIN tenants tn ON c.tenant_id = tn.id
+                WHERE pr.owner_id = ? AND COALESCE(p.voided,0) = 0
+                  AND c.contract_type != 'مصروف'
+                  AND p.pay_date >= ? AND p.pay_date <= ?
+                ORDER BY p.pay_date, p.id""",
+             (owner_id, first.isoformat(), last.isoformat()))
+    gross = sum((D(p["amount"]) for p in pays), D0)
+    calc = owner_payout_calc(gross, owner["commission_pct"] or 0)
+    by_property = {}
+    for p in pays:
+        entry = by_property.setdefault(p["property_id"],
+                                       {"property_id": p["property_id"],
+                                        "property": p["property"], "collected": D0, "payments": 0})
+        entry["collected"] += D(p["amount"])
+        entry["payments"] += 1
+    existing = q("""SELECT * FROM owner_payouts WHERE owner_id=? AND period=?
+                    ORDER BY id DESC""", (owner_id, str(period).strip()))
+    return {"owner": owner, "period": str(period).strip(),
+            "from": first.isoformat(), "to": last.isoformat(),
+            "payments": pays, "by_property": list(by_property.values()),
+            "existing_payouts": existing, **calc}
+
+def record_owner_payout(owner_id, period, deductions=None, method="تحويل بنكي",
+                        reference="", status="قيد الصرف", pay_date=None, notes="",
+                        commission_pct=None, allow_duplicate=False, user_id=None):
+    """Snapshot the statement into a payout row (amounts frozen at record time)."""
+    stmt = owner_statement(owner_id, period)
+    if stmt["existing_payouts"] and not allow_duplicate:
+        raise ValueError(t("dup_payout"))
+    lines, ded_total = _deduction_lines(deductions)
+    pct = stmt["commission_pct"] if commission_pct in (None, "") else D(commission_pct)
+    calc = owner_payout_calc(stmt["gross"], pct, ded_total)
+    if calc["net"] < 0:
+        raise ValueError(t("payout_negative"))
+    if method not in PAYOUT_METHODS:
+        method = "تحويل بنكي"
+    if status not in PAYOUT_STATUSES:
+        status = "قيد الصرف"
+    pay_date = norm_date(pay_date) or today_s()
+    pid = ex("""INSERT INTO owner_payouts(owner_id,period,gross,commission_pct,commission,
+                deductions,deduction_lines,net,pay_date,method,reference,status,notes,created_at)
+                VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+             (owner_id, stmt["period"], float(calc["gross"]), float(calc["commission_pct"]),
+              float(calc["commission"]), float(calc["deductions"]),
+              json.dumps(lines, ensure_ascii=False), float(calc["net"]), pay_date,
+              method, reference or "", status, notes or "", now()))
+    if user_id:
+        audit(user_id, "تسجيل صرفية مالك",
+              f"{stmt['owner']['name']} · {stmt['period']} · {fmt_money(calc['net'])}")
+    return pid
+
+def owner_payouts_list(owner_id=None):
+    sql = """SELECT p.*, o.name AS owner_name FROM owner_payouts p
+             LEFT JOIN owners o ON p.owner_id=o.id"""
+    params = ()
+    if owner_id is not None:
+        sql += " WHERE p.owner_id=?"
+        params = (owner_id,)
+    return q(sql + " ORDER BY p.period DESC, p.id DESC", params)
+
+def set_payout_status(payout_id, status, user_id=None):
+    if status not in PAYOUT_STATUSES:
+        raise ValueError(t("status"))
+    ex("UPDATE owner_payouts SET status=? WHERE id=?", (status, payout_id))
+    return True
+
+def delete_owner_payout(payout_id, user_id=None):
+    row = q1("SELECT period FROM owner_payouts WHERE id=?", (payout_id,))
+    ex("DELETE FROM owner_payouts WHERE id=?", (payout_id,))
+    if user_id: audit(user_id, "حذف صرفية مالك", f"#{payout_id} · {row['period'] if row else ''}")
+    return True
+
 SYNC_LOCK = threading.Lock()
 SYNC_PULL_PAGE = 1000
 SYNC_PULL_MAX_PAGES = 200
@@ -2927,8 +3169,12 @@ SYNC_PULL_MAX_PAGES = 200
 SYNC_PULL_OVERLAP = timedelta(days=2)
 SYNC_FULL_PULL_DAYS = 7
 
-SYNC_TABLES = ("properties", "units", "tenants", "contracts", "payments", "tickets", "fiscal_years")
+SYNC_TABLES = ("owners", "properties", "units", "tenants", "contracts", "payments", "tickets", "owner_payouts", "fiscal_years")
 SYNC_FIELDS = {
+    "owners": ("name", "phone", "email", "commission_pct", "notes", "created_at"),
+    "owner_payouts": ("period", "gross", "commission_pct", "commission", "deductions",
+                      "deduction_lines", "net", "pay_date", "method", "reference",
+                      "status", "notes", "created_at"),
     "properties": ("name", "type", "address", "city", "region", "notes", "created_at"),
     "units": ("unit_no", "floor", "area", "bedrooms", "bathrooms", "rent", "status", "notes"),
     "tenants": ("name", "id_no", "phone", "email", "address", "work", "notes", "opening_balance",
@@ -2942,6 +3188,8 @@ SYNC_FIELDS = {
     "fiscal_years": ("start_date", "end_date", "created_at"),
 }
 SYNC_REFS = {
+    "properties": {"owner_id": ("owners", "owner_uid", False)},
+    "owner_payouts": {"owner_id": ("owners", "owner_uid", True)},
     "units": {"property_id": ("properties", "property_uid", True)},
     "contracts": {"unit_id": ("units", "unit_uid", True), "tenant_id": ("tenants", "tenant_uid", False)},
     "payments": {"contract_id": ("contracts", "contract_uid", True)},
@@ -3191,7 +3439,7 @@ def ensure_sync_schema():
 
 def sync_export():
     maps = {}
-    for tbl in ("properties", "units", "tenants", "contracts"):
+    for tbl in ("owners", "properties", "units", "tenants", "contracts"):
         maps[tbl] = {r["id"]: r["uid"] for r in q(f"SELECT id, uid FROM {tbl}")}
     out = []
     for tbl in SYNC_TABLES:
@@ -3593,9 +3841,9 @@ def cloud_error_text(exc):
     return str(exc)
 
 ROLE_PAGES = {
-    "admin":      ["dashboard","properties","units","tenants","contracts","payments","live_balances","installments","fiscal_years","tickets","reports","users","audit_logs","cloud","settings"],
-    "manager":    ["dashboard","properties","units","tenants","contracts","payments","live_balances","installments","fiscal_years","tickets","reports","settings"],
-    "accountant": ["dashboard","contracts","payments","live_balances","installments","fiscal_years","reports","settings"],
+    "admin":      ["dashboard","owners","properties","units","tenants","contracts","payments","live_balances","installments","fiscal_years","tickets","reports","users","audit_logs","cloud","settings"],
+    "manager":    ["dashboard","owners","properties","units","tenants","contracts","payments","live_balances","installments","fiscal_years","tickets","reports","settings"],
+    "accountant": ["dashboard","owners","contracts","payments","live_balances","installments","fiscal_years","reports","settings"],
     "leasing":    ["dashboard","properties","units","tenants","contracts","live_balances","installments","tickets","settings"],
     "maintenance":["dashboard","units","tickets","settings"],
 }

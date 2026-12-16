@@ -390,6 +390,38 @@ class Handler(BaseHTTPRequestHandler):
             svc.void_payment(int(m.group(1)), data.get("reason"), user["id"])
             self._json({"ok": True})
 
+        # ---- owners & payouts
+        elif path == "/api/owners" and method == "GET":
+            self._require_page(user, "owners")
+            self._json(svc.owners())
+        elif path == "/api/owners" and method == "POST":
+            self._require_page(user, "owners")
+            self._json({"ok": True, "id": svc.save_owner(self._body(), user["id"])})
+        elif (m := re.fullmatch(r"/api/owners/(\d+)", path)):
+            self._require_page(user, "owners")
+            self._crud_owner(method, int(m.group(1)), user)
+        elif (m := re.fullmatch(r"/api/owners/(\d+)/statement", path)) and method == "GET":
+            self._require_page(user, "owners")
+            self._json(svc.owner_statement(int(m.group(1)),
+                                           query.get("period", [""])[0]))
+        elif (m := re.fullmatch(r"/api/owners/(\d+)/payouts", path)) and method == "GET":
+            self._require_page(user, "owners")
+            self._json(svc.owner_payouts(int(m.group(1))))
+        elif (m := re.fullmatch(r"/api/owners/(\d+)/payouts", path)) and method == "POST":
+            self._require_page(user, "owners")
+            self._json(svc.record_payout(int(m.group(1)), self._body(), user["id"]))
+        elif path == "/api/payouts" and method == "GET":
+            self._require_page(user, "owners")
+            self._json(svc.owner_payouts())
+        elif (m := re.fullmatch(r"/api/payouts/(\d+)/status", path)) and method == "POST":
+            self._require_page(user, "owners")
+            svc.set_payout_status(int(m.group(1)), self._body().get("status"), user["id"])
+            self._json({"ok": True})
+        elif (m := re.fullmatch(r"/api/payouts/(\d+)", path)) and method == "DELETE":
+            self._require_page(user, "owners")
+            svc.delete_payout(int(m.group(1)), user["id"])
+            self._json({"ok": True})
+
         # ---- downloads
         elif path == "/api/export/xlsx" and method == "GET":
             self._require_admin(user)  # full workbook export
@@ -412,6 +444,10 @@ class Handler(BaseHTTPRequestHandler):
             elif kind == "property-statement" and ident:
                 self._require_page(user, "reports")
                 result = exporter.property_statement_pdf(EXPORT_ROOT, ident, year, from_s, to_s)
+            elif kind == "owner-statement" and ident:
+                self._require_page(user, "owners")
+                result = exporter.owner_statement_pdf(
+                    EXPORT_ROOT, ident, query.get("period", [""])[0])
             elif kind == "contract-statement" and ident:
                 self._require_page(user, "reports")
                 result = exporter.contract_statement_pdf(EXPORT_ROOT, ident)
@@ -433,6 +469,16 @@ class Handler(BaseHTTPRequestHandler):
             svc.save_property(self._body(), user["id"], pid)
         elif method == "DELETE":
             svc.delete_property(pid, user["id"])
+        else:
+            self._error(405, "Method not allowed")
+            return
+        self._json({"ok": True})
+
+    def _crud_owner(self, method, oid, user):
+        if method == "PUT":
+            svc.save_owner(self._body(), user["id"], oid)
+        elif method == "DELETE":
+            svc.delete_owner(oid, user["id"])
         else:
             self._error(405, "Method not allowed")
             return
