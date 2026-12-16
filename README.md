@@ -63,6 +63,7 @@ An Arabic/English property-management app for Windows and Android sharing one ac
 - تقارير PDF عربية (كشف مستأجر / عقار / عقد) وتقرير Excel.
 - مزامنة سحابية اختيارية (Supabase) تُضبط من داخل التطبيق، وتتذكر بياناتك بعد أول اتصال.
 - تجديد عقد واحد، أو **تجديد عدة عقود دفعة واحدة** بتحديد أي بطاقات تريدها من صفحة العقود.
+- **الملاك والصرفيات**: اربط كل عقار بمالك ونسبة عمولة، وكشف شهري بالمحصل فعليًا ناقص العمولة وخصومات يدوية، مع تسجيل الصرفية (نقدي/تحويل/شيك) وكشف PDF للمالك.
 - على أندرويد: دخول بكلمة المرور فقط، فتح بالبصمة، ملء الشاشة، مشاركة التقارير عبر واتساب، أزرار اتصال وواتساب من كارت المستأجر، تحديث التطبيق من داخل الإعدادات، وعند الخروج يسألك: **مزامنة وخروج أم خروج بدون مزامنة**.
 
 ## التحديث من داخل التطبيق (أندرويد)
@@ -155,6 +156,7 @@ gradle assembleDebug
 - Arabic PDF reports (tenant / property / contract statements) and an Excel report.
 - Optional cloud sync (Supabase) configured inside the app; credentials are remembered after the first connect.
 - Renew one contract, or **renew several contracts at once** by picking any cards on the Contracts page.
+- **Owners & payouts**: link each property to an owner with a commission %, monthly statement of actual collections minus commission and manual deductions, payout recording (cash/transfer/cheque) and an owner statement PDF.
 - On Android: password-only login, fingerprint unlock, full screen, share reports to WhatsApp, call and WhatsApp buttons on the tenant card, in-app update from Settings, and on exit the app asks: **sync and leave, or leave without syncing**.
 
 ## In-app updates (Android)

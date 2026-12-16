@@ -219,6 +219,7 @@ def _fields(spec):
 
 def forms():
     props = core.q("SELECT id, name FROM properties ORDER BY name")
+    owners = core.q("SELECT id, name FROM owners ORDER BY name")
     units = core.q("SELECT u.id, p.name || ' - ' || u.unit_no AS label FROM units u LEFT JOIN properties p ON u.property_id=p.id ORDER BY p.name, u.unit_no")
     tenants = core.q("SELECT id, name, COALESCE(tenant_type,'فرد') AS tenant_type FROM tenants ORDER BY name")
     contracts = core.q("""SELECT c.id, c.contract_no, c.contract_type,
@@ -233,6 +234,15 @@ def forms():
             {"key": "address", "label": core.t('address'), "type": "entry"},
             {"key": "city", "label": core.t('city'), "type": "entry"},
             {"key": "region", "label": core.t('region'), "type": "entry"},
+            {"key": "owner_id", "label": core.t('owner'), "type": "combo", "optional": True,
+             "options": [(core.t('no_owner'), None)] + [(o["name"], o["id"]) for o in owners]},
+            {"key": "notes", "label": core.t('notes'), "type": "text"},
+        ]),
+        "owner": _fields([
+            {"key": "name", "label": core.t('name'), "type": "entry"},
+            {"key": "phone", "label": core.t('phone'), "type": "tel"},
+            {"key": "email", "label": core.t('email'), "type": "email"},
+            {"key": "commission_pct", "label": core.t('commission_pct'), "type": "entry", "default": "0"},
             {"key": "notes", "label": core.t('notes'), "type": "text"},
         ]),
         "unit": _fields([
@@ -335,7 +345,10 @@ UI_LABEL_KEYS = (
     "opening_balance_label payment_history timeline invoice_installment payment_receipt voided_label "
     "no_dues no_payments_period collect_oldest_first remaining_after payment_saved no_collectable "
     "expense_contract_label period back view_all stale_form "
-    "inst_paid inst_partial inst_overdue inst_upcoming"
+    "inst_paid inst_partial inst_overdue inst_upcoming "
+    "owners owner owner_statement owner_payouts commission_pct commission gross_collected "
+    "deductions deduction net_payable record_payout payout_period payout_date payout_method "
+    "reference pending_status paid_status mark_paid no_owner"
 ).split()
 
 
@@ -347,7 +360,7 @@ def _expiry_days():
     return value if value in (30, 60, 90) else 30
 
 
-def bootstrap():
+def bootstrap(public=False):
     labels = {}
     for key in UI_LABEL_KEYS:
         value = core.t(key)
@@ -355,7 +368,7 @@ def bootstrap():
             labels[key] = value
     years = [{"year": r["year"], "start": r["start_date"], "end": r["end_date"]}
              for r in core.fiscal_years_list()]
-    return {
+    boot = {
         "app": {"name": "Rento", "version": APP_VERSION},
         "lang": core.CURRENT_LANG,
         "currency": core.get_currency_symbol(),
@@ -363,14 +376,22 @@ def bootstrap():
         "theme_palette": dict(core.TH),
         "themes": [{"value": k, "label": (v.get("name_ar") if core.CURRENT_LANG == "ar" else v.get("name_en")) or k}
                    for k, v in core.THEMES.items()],
+        "today": core.today_s(),
+        "labels": labels,
+        "forms": {},
+    }
+    if public:
+        # Pre-login boot: only what the login screen needs. No property /
+        # unit / tenant / contract names (forms), tax or fiscal settings.
+        return boot
+    boot.update({
         "vat_rate": core.pct_text(core.VAT_RATE_PCT),
         "expiry_days": _expiry_days(),
         "years": years,
         "active_year": core.get_active_year(),
-        "today": core.today_s(),
-        "labels": labels,
         "forms": forms(),
-    }
+    })
+    return boot
 
 
 # ---------------------------------------------------------------- dashboard
@@ -469,6 +490,7 @@ def properties():
         if c["unit_id"] is not None:
             active[c["unit_id"]] = c
     balances = core.contract_balances(with_carried=True)
+    owner_names = {o["id"]: o["name"] for o in core.q("SELECT id, name FROM owners")}
     out = []
     for p in props:
         units = []
@@ -491,6 +513,8 @@ def properties():
                               "status_label": core.t_status(u["status"]), "contract_id": None})
         out.append({
             "id": p["id"], "name": p["name"], "type": p["type"], "type_label": core.t_option(p["type"]),
+            "owner_id": p["owner_id"] if "owner_id" in p.keys() else None,
+            "owner": owner_names.get(p["owner_id"]) if "owner_id" in p.keys() else None,
             "address": p["address"], "city": p["city"], "region": p["region"], "notes": p["notes"],
             "units": jsonable(units),
             "stats": {"rented": rented, "vacant": vacant, "maintenance": maint, "reserved": reserved,
@@ -503,14 +527,17 @@ def save_property(d, user_id, pid=None):
     name = (d.get("name") or "").strip()
     if not name:
         raise ApiError(core.t("name") + "?")
+    owner_id = d.get("owner_id") or None
+    if owner_id is not None and not core.q1("SELECT 1 FROM owners WHERE id=?", (owner_id,)):
+        owner_id = None
     vals = (name, d.get("type") or "", d.get("address") or "", d.get("city") or "",
-            d.get("region") or "", d.get("notes") or "")
+            d.get("region") or "", d.get("notes") or "", owner_id)
     if pid is None:
-        core.ex("INSERT INTO properties(name,type,address,city,region,notes,created_at) VALUES(?,?,?,?,?,?,?)",
+        core.ex("INSERT INTO properties(name,type,address,city,region,notes,owner_id,created_at) VALUES(?,?,?,?,?,?,?,?)",
                 vals + (core.now(),))
         core.audit(user_id, "إضافة عقار", name)
     else:
-        core.ex("UPDATE properties SET name=?,type=?,address=?,city=?,region=?,notes=? WHERE id=?",
+        core.ex("UPDATE properties SET name=?,type=?,address=?,city=?,region=?,notes=?,owner_id=? WHERE id=?",
                 vals + (pid,))
         core.audit(user_id, "تعديل عقار", name)
     return True
@@ -865,6 +892,103 @@ def _subjects(kind):
     return [{"value": v, "label": label} for label, v in opts]
 
 
+# ---------------------------------------------------------------- owners & payouts
+
+def _owner_out(r):
+    return {"id": r["id"], "name": r["name"], "phone": r["phone"], "email": r["email"],
+            "commission_pct": float(core.D(r["commission_pct"] or 0)),
+            "notes": r["notes"], "properties": r["properties"],
+            "pending_net": float(core.D(r["pending_net"] or 0))}
+
+
+def owners():
+    return jsonable([_owner_out(r) for r in core.owners_list()])
+
+
+def save_owner(d, user_id, oid=None):
+    try:
+        return core.save_owner(d, user_id, oid)
+    except ValueError as exc:
+        raise ApiError(str(exc))
+
+
+def delete_owner(oid, user_id):
+    try:
+        return core.delete_owner(oid, user_id)
+    except ValueError as exc:
+        raise ApiError(str(exc))
+
+
+def _payout_out(r):
+    try:
+        lines = json.loads(r["deduction_lines"] or "[]")
+    except ValueError:
+        lines = []
+    return {"id": r["id"], "owner_id": r["owner_id"],
+            "owner_name": r["owner_name"] if "owner_name" in r.keys() else None,
+            "period": r["period"], "gross": float(core.D(r["gross"])),
+            "commission_pct": float(core.D(r["commission_pct"] or 0)),
+            "commission": float(core.D(r["commission"])),
+            "deductions": float(core.D(r["deductions"])), "deduction_lines": lines,
+            "net": float(core.D(r["net"])), "pay_date": r["pay_date"],
+            "method": r["method"], "method_label": core.t_option(r["method"]),
+            "reference": r["reference"], "status": r["status"],
+            "status_label": core.t_option(r["status"]), "notes": r["notes"]}
+
+
+def owner_statement(owner_id, period):
+    try:
+        stmt = core.owner_statement(owner_id, period)
+    except ValueError as exc:
+        raise ApiError(str(exc))
+    return jsonable({
+        "owner": {"id": stmt["owner"]["id"], "name": stmt["owner"]["name"],
+                  "phone": stmt["owner"]["phone"], "email": stmt["owner"]["email"],
+                  "commission_pct": float(stmt["commission_pct"])},
+        "period": stmt["period"], "from": stmt["from"], "to": stmt["to"],
+        "gross": float(stmt["gross"]), "commission": float(stmt["commission"]),
+        "net": float(stmt["net"]),
+        "by_property": [{"property_id": b["property_id"], "property": b["property"],
+                         "collected": float(b["collected"]), "payments": b["payments"]}
+                        for b in stmt["by_property"]],
+        "payments": [{"id": p["id"], "pay_date": p["pay_date"],
+                      "amount": float(core.D(p["amount"])), "method": p["method"],
+                      "method_label": core.t_option(p["method"]),
+                      "receipt_no": p["receipt_no"], "contract_no": p["contract_no"],
+                      "unit_no": p["unit_no"], "property": p["property"],
+                      "party": p["party"]} for p in stmt["payments"]],
+        "existing_payouts": [_payout_out(r) for r in stmt["existing_payouts"]],
+    })
+
+
+def record_payout(owner_id, d, user_id):
+    try:
+        pid = core.record_owner_payout(
+            owner_id, d.get("period"), deductions=d.get("deductions"),
+            method=d.get("method") or "تحويل بنكي", reference=d.get("reference") or "",
+            status=d.get("status") or "قيد الصرف", pay_date=d.get("pay_date"),
+            notes=d.get("notes") or "", commission_pct=d.get("commission_pct"),
+            allow_duplicate=bool(d.get("allow_duplicate")), user_id=user_id)
+    except ValueError as exc:
+        raise ApiError(str(exc), 409 if str(exc) == core.t("dup_payout") else 400)
+    return {"id": pid}
+
+
+def owner_payouts(owner_id=None):
+    return jsonable([_payout_out(r) for r in core.owner_payouts_list(owner_id)])
+
+
+def set_payout_status(pid, status, user_id):
+    try:
+        return core.set_payout_status(pid, status, user_id)
+    except ValueError as exc:
+        raise ApiError(str(exc))
+
+
+def delete_payout(pid, user_id):
+    return core.delete_owner_payout(pid, user_id)
+
+
 def reports(kind="summary", scope_id=None, year=None, from_s=None, to_s=None):
     if kind not in ("summary", "tenant", "property", "contract"):
         kind = "summary"
@@ -914,7 +1038,7 @@ def set_active_year(year):
     return core.get_active_year()
 
 
-def set_preferences(lang=None, theme=None, vat_rate=None, expiry_days=None):
+def set_preferences(lang=None, theme=None, vat_rate=None, expiry_days=None, public=False):
     if lang in ("ar", "en"):
         core.setting_set("lang", lang)
     if theme in core.THEMES:
@@ -934,7 +1058,7 @@ def set_preferences(lang=None, theme=None, vat_rate=None, expiry_days=None):
         core.setting_get("font_size", core.CURRENT_FONT_SIZE),
         core.setting_get("theme", core.CURRENT_THEME),
         core.D(core.setting_get("vat_rate", core.pct_text(core.VAT_RATE_PCT))))
-    return bootstrap()
+    return bootstrap(public=public)
 
 
 def cloud_status():

@@ -444,6 +444,7 @@ TRANSLATIONS = {
         "cloud_syncing": "جاري الاتصال والمزامنة... انتظر قليلاً.",
         "cloud_sync_ok": "تمت المزامنة بنجاح.\nمرفوع إلى السيرفر: %s\nمستلم من السيرفر: %s\nمحذوف: %s\nمتخطى: %s",
         "cloud_conflicts": "تم استبدال تعديلات محلية لم تُرفع بعد بتعديلات أحدث من جهاز آخر: %s",
+        "cloud_conflicts_saved": "تعارضات مزامنة حُفظت نسخة احتياطية منها محلياً (sync_conflicts): %s",
         "cloud_keep": "إبقائي مسجلاً للدخول",
         "cloud_remember": "تذكر كلمة المرور على هذا الجهاز",
         "cloud_password_note": "كلمة المرور تُحفظ مشفرة لهذا المستخدم في ويندوز فقط.",
@@ -601,6 +602,7 @@ TRANSLATIONS = {
         "cloud_syncing": "Connecting and syncing... please wait.",
         "cloud_sync_ok": "Synced successfully.\nUploaded: %s\nDownloaded: %s\nDeleted: %s\nSkipped: %s",
         "cloud_conflicts": "Unpushed local edits replaced by newer changes from another device: %s",
+        "cloud_conflicts_saved": "Sync conflicts backed up locally (sync_conflicts): %s",
         "cloud_keep": "Keep me signed in",
         "cloud_remember": "Remember password on this PC",
         "cloud_password_note": "The password is stored encrypted for this Windows user only.",
@@ -827,6 +829,23 @@ TRANSLATIONS["ar"].update({
     "back": "رجوع",
     "view_all": "عرض الكل",
     "stale_form": "تغير الرصيد منذ فتح النموذج. أغلق النموذج وحدّث البيانات ثم أعد المحاولة.",
+
+    "owners": "الملاك", "owner": "المالك", "owner_statement": "كشف حساب مالك",
+    "owner_payouts": "صرفيات الملاك", "commission_pct": "نسبة العمولة %",
+    "commission": "العمولة", "gross_collected": "إجمالي المحصل",
+    "deductions": "الخصومات", "deduction": "خصم", "net_payable": "الصافي المستحق للمالك",
+    "record_payout": "تسجيل صرفية", "payout_period": "فترة الصرفية (شهر)",
+    "payout_date": "تاريخ الصرف", "payout_method": "طريقة الصرف",
+    "reference": "المرجع", "pending_status": "قيد الصرف", "paid_status": "تم الصرف",
+    "mark_paid": "تأكيد الصرف", "dup_payout": "توجد صرفية مسجلة لهذا المالك عن نفس الفترة",
+    "owner_has_properties": "لا يمكن حذف مالك مرتبط بعقارات",
+    "owner_has_payouts": "لا يمكن حذف مالك له صرفيات مسجلة",
+    "commission_invalid": "نسبة العمولة يجب أن تكون بين 0 و100",
+    "payout_negative": "العمولة والخصومات أكبر من إجمالي المحصل",
+    "period_invalid": "الفترة غير صحيحة. استخدم YYYY-MM",
+    "no_owner": "بدون مالك", "opt_نقدي": "نقدي", "opt_تحويل بنكي": "تحويل بنكي",
+    "opt_شيك": "شيك", "opt_قيد الصرف": "قيد الصرف", "opt_تم الصرف": "تم الصرف",
+
 })
 TRANSLATIONS["en"].update({
     "rent_collected": "Rent collected",
@@ -863,6 +882,24 @@ TRANSLATIONS["en"].update({
     "back": "Back",
     "view_all": "View all",
     "stale_form": "The balance changed since this form was opened. Close the form, refresh, and try again.",
+    "owners": "Owners", "owner": "Owner", "owner_statement": "Owner statement",
+    "owner_payouts": "Owner payouts", "commission_pct": "Commission %",
+    "commission": "Commission", "gross_collected": "Gross collected",
+    "deductions": "Deductions", "deduction": "Deduction", "net_payable": "Net payable to owner",
+    "record_payout": "Record payout", "payout_period": "Payout period (month)",
+    "payout_date": "Payout date", "payout_method": "Payout method",
+    "reference": "Reference", "pending_status": "Pending", "paid_status": "Paid",
+    "mark_paid": "Mark paid", "dup_payout": "A payout already exists for this owner and period",
+    "owner_has_properties": "Cannot delete an owner linked to properties",
+    "owner_has_payouts": "Cannot delete an owner with recorded payouts",
+    "commission_invalid": "Commission % must be between 0 and 100",
+    "payout_negative": "Commission and deductions exceed gross collected",
+    "period_invalid": "Invalid period. Use YYYY-MM",
+    "no_owner": "No owner", "opt_نقدي": "Cash", "opt_تحويل بنكي": "Bank transfer",
+    "opt_شيك": "Cheque", "opt_قيد الصرف": "Pending", "opt_تم الصرف": "Paid",
+    "audit_إضافة مالك": "Add owner", "audit_تعديل مالك": "Edit owner",
+    "audit_حذف مالك": "Delete owner", "audit_تسجيل صرفية مالك": "Record owner payout",
+    "audit_حذف صرفية مالك": "Delete owner payout",
 })
 
 def t(key): return TRANSLATIONS.get(CURRENT_LANG, TRANSLATIONS["ar"]).get(key, key)
@@ -1028,6 +1065,8 @@ def init_db():
     CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT);
     CREATE TABLE IF NOT EXISTS fiscal_years(year INTEGER PRIMARY KEY, start_date TEXT, end_date TEXT, created_at TEXT);
     CREATE TABLE IF NOT EXISTS year_openings(year INTEGER, contract_id INTEGER, amount REAL DEFAULT 0, PRIMARY KEY(year, contract_id));
+    CREATE TABLE IF NOT EXISTS owners(id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, phone TEXT, email TEXT, commission_pct REAL DEFAULT 0, notes TEXT, created_at TEXT);
+    CREATE TABLE IF NOT EXISTS owner_payouts(id INTEGER PRIMARY KEY AUTOINCREMENT, owner_id INTEGER, period TEXT, gross REAL DEFAULT 0, commission_pct REAL DEFAULT 0, commission REAL DEFAULT 0, deductions REAL DEFAULT 0, deduction_lines TEXT, net REAL DEFAULT 0, pay_date TEXT, method TEXT, reference TEXT, status TEXT DEFAULT 'قيد الصرف', notes TEXT, created_at TEXT, FOREIGN KEY(owner_id) REFERENCES owners(id));
     CREATE INDEX IF NOT EXISTS idx_inst_contract ON installments(contract_id);
     CREATE INDEX IF NOT EXISTS idx_pay_contract ON payments(contract_id);
     CREATE INDEX IF NOT EXISTS idx_year_openings ON year_openings(year);
@@ -1050,6 +1089,7 @@ def init_db():
         "ALTER TABLE users ADD COLUMN deleted INTEGER DEFAULT 0",
         "ALTER TABLE contracts ADD COLUMN vat_rate REAL DEFAULT 15",
         "ALTER TABLE contracts ADD COLUMN due_timing TEXT DEFAULT 'بداية الفترة'",
+        "ALTER TABLE properties ADD COLUMN owner_id INTEGER",
     ):
         try: c.execute(stmt)
         except sqlite3.OperationalError: pass
@@ -1096,10 +1136,16 @@ def _ensure_extended_schema():
     ex("CREATE TABLE IF NOT EXISTS fiscal_years(year INTEGER PRIMARY KEY, start_date TEXT, end_date TEXT, created_at TEXT)")
     ex("CREATE TABLE IF NOT EXISTS year_openings(year INTEGER, contract_id INTEGER, amount REAL DEFAULT 0, PRIMARY KEY(year, contract_id))")
     ex("CREATE INDEX IF NOT EXISTS idx_year_openings ON year_openings(year)")
+    ex("CREATE TABLE IF NOT EXISTS owners(id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, phone TEXT, email TEXT, commission_pct REAL DEFAULT 0, notes TEXT, created_at TEXT)")
+    ex("CREATE TABLE IF NOT EXISTS owner_payouts(id INTEGER PRIMARY KEY AUTOINCREMENT, owner_id INTEGER, period TEXT, gross REAL DEFAULT 0, commission_pct REAL DEFAULT 0, commission REAL DEFAULT 0, deductions REAL DEFAULT 0, deduction_lines TEXT, net REAL DEFAULT 0, pay_date TEXT, method TEXT, reference TEXT, status TEXT DEFAULT 'قيد الصرف', notes TEXT, created_at TEXT, FOREIGN KEY(owner_id) REFERENCES owners(id))")
+    try: ex("ALTER TABLE properties ADD COLUMN owner_id INTEGER")
+    except sqlite3.OperationalError: pass
+    ex("CREATE INDEX IF NOT EXISTS idx_payout_owner_period ON owner_payouts(owner_id, period)")
 
 DATE_COLUMNS = (("contracts", "start_date"), ("contracts", "end_date"), ("payments", "pay_date"),
                 ("payments", "due_date"), ("installments", "due_date"),
-                ("fiscal_years", "start_date"), ("fiscal_years", "end_date"))
+                ("fiscal_years", "start_date"), ("fiscal_years", "end_date"),
+                ("owner_payouts", "pay_date"))
 
 def normalize_db_dates():
     changed = 0
@@ -2884,6 +2930,21 @@ def build_export_workbook():
     ])
     sheets.append((t("vat_report"), [t("contract"), t("type"), t("party"), t("vat_rate"),
                    t("net_amount"), t("vat"), t("total")], vat_data))
+    sheets.append((t("owners"), [t("name"), t("phone"), t("email"), t("commission_pct"), t("notes")],
+                   [[r["name"], r["phone"] or "", r["email"] or "", float(D(r["commission_pct"] or 0)),
+                     r["notes"] or ""] for r in q("SELECT * FROM owners ORDER BY name")]))
+    sheets.append((t("owner_payouts"),
+                   [t("owner"), t("payout_period"), t("gross_collected"), t("commission_pct"),
+                    t("commission"), t("deductions"), t("net_payable"), t("payout_date"),
+                    t("payout_method"), t("reference"), t("status"), t("notes")],
+                   [[r["owner_name"], r["period"], float(D(r["gross"])), float(D(r["commission_pct"] or 0)),
+                     float(D(r["commission"])), float(D(r["deductions"])), float(D(r["net"])),
+                     r["pay_date"] or "", t_option(r["method"]), r["reference"] or "",
+                     t_option(r["status"]), r["notes"] or ""]
+                    for r in q("""SELECT p.*, o.name AS owner_name FROM owner_payouts p
+                                  LEFT JOIN owners o ON p.owner_id=o.id
+                                  ORDER BY p.period DESC, p.id DESC""")]))
+
     return sheets
 
 def expiring_contracts(days=30):
@@ -3357,12 +3418,202 @@ def vat_report_data(year=None):
 # ============================================================
 SYNC_DEFAULT_URL = ""
 SYNC_DEFAULT_KEY = ""
+
+# ============================================================
+#  الملاك وصرفياتهم · Owners & payouts
+# ============================================================
+
+PAYOUT_METHODS = ("نقدي", "تحويل بنكي", "شيك")
+PAYOUT_STATUSES = ("قيد الصرف", "تم الصرف")
+
+def _valid_period(period):
+    """Return (first_day, last_day) dates for a YYYY-MM period, else raise."""
+    m = re.fullmatch(r"(\d{4})-(\d{2})", str(period or "").strip())
+    if not m or not 1 <= int(m.group(2)) <= 12:
+        raise ValueError(t("period_invalid"))
+    y, mo = int(m.group(1)), int(m.group(2))
+    return date(y, mo, 1), date(y, mo, calendar.monthrange(y, mo)[1])
+
+def owner_payout_calc(gross, commission_pct, deductions=0):
+    """Pure payout math: commission on gross collected, minus deductions."""
+    gross, pct, ded = D(gross), D(commission_pct), D(deductions)
+    if pct < 0 or pct > 100:
+        raise ValueError(t("commission_invalid"))
+    commission = D(gross * pct / Decimal("100"))
+    return {"gross": gross, "commission_pct": pct, "commission": commission,
+            "deductions": ded, "net": D(gross - commission - ded)}
+
+def _deduction_lines(deductions):
+    """Normalize deduction input to ([{label, amount}], total Decimal).
+
+    Accepts a list of dicts/tuples, a single number, or None. Zero/blank
+    lines are dropped; negative lines are rejected.
+    """
+    lines = []
+    if deductions in (None, ""):
+        items = []
+    elif isinstance(deductions, (list, tuple)):
+        items = list(deductions)
+    else:
+        items = [{"label": t("deductions"), "amount": deductions}]
+    for item in items:
+        if isinstance(item, dict):
+            label, amount = item.get("label") or t("deduction"), item.get("amount")
+        elif isinstance(item, (list, tuple)) and len(item) == 2:
+            label, amount = item
+        else:
+            label, amount = t("deduction"), item
+        amount = D(amount or 0)
+        if amount < 0:
+            raise ValueError(t("amount_positive"))
+        if amount:
+            lines.append({"label": str(label).strip() or t("deduction"),
+                          "amount": float(amount)})
+    total = sum((D(x["amount"]) for x in lines), D0)
+    return lines, D(total)
+
+def owners_list():
+    return q("""SELECT o.*,
+                (SELECT COUNT(*) FROM properties WHERE owner_id=o.id) AS properties,
+                (SELECT COALESCE(SUM(net),0) FROM owner_payouts
+                 WHERE owner_id=o.id AND status='قيد الصرف') AS pending_net
+                FROM owners o ORDER BY o.name""")
+
+def save_owner(data, user_id=None, owner_id=None):
+    name = (data.get("name") or "").strip()
+    if not name:
+        raise ValueError(t("name") + "?")
+    pct = D(data.get("commission_pct") or 0)
+    if pct < 0 or pct > 100:
+        raise ValueError(t("commission_invalid"))
+    vals = (name, data.get("phone") or "", data.get("email") or "",
+            float(pct), data.get("notes") or "")
+    if owner_id is None:
+        oid = ex("INSERT INTO owners(name,phone,email,commission_pct,notes,created_at) "
+                 "VALUES(?,?,?,?,?,?)", vals + (now(),))
+        if user_id: audit(user_id, "إضافة مالك", name)
+        return oid
+    ex("UPDATE owners SET name=?,phone=?,email=?,commission_pct=?,notes=? WHERE id=?",
+       vals + (owner_id,))
+    if user_id: audit(user_id, "تعديل مالك", name)
+    return owner_id
+
+def delete_owner(owner_id, user_id=None):
+    if q1("SELECT 1 FROM properties WHERE owner_id=?", (owner_id,)):
+        raise ValueError(t("owner_has_properties"))
+    if q1("SELECT 1 FROM owner_payouts WHERE owner_id=?", (owner_id,)):
+        raise ValueError(t("owner_has_payouts"))
+    row = q1("SELECT name FROM owners WHERE id=?", (owner_id,))
+    ex("DELETE FROM owners WHERE id=?", (owner_id,))
+    if user_id: audit(user_id, "حذف مالك", f"{row['name'] if row else ''} (#{owner_id})")
+    return True
+
+def owner_statement(owner_id, period):
+    """Collected-rent statement for one owner and YYYY-MM period.
+
+    Gross is actual payments received in the period (pay_date inside the
+    month, not voided, income contracts only) on the owner's properties —
+    not billed rent. Commission uses the owner's default %.
+    """
+    owner = q1("SELECT * FROM owners WHERE id=?", (owner_id,))
+    if not owner:
+        raise ValueError(t("no_data"))
+    first, last = _valid_period(period)
+    pays = q("""SELECT p.id, p.pay_date, p.amount, p.method, p.receipt_no,
+                       c.contract_no, u.unit_no, pr.id AS property_id, pr.name AS property,
+                       COALESCE(tn.name, c.landlord_name, '—') AS party
+                FROM payments p
+                JOIN contracts c ON p.contract_id = c.id
+                JOIN units u ON c.unit_id = u.id
+                JOIN properties pr ON u.property_id = pr.id
+                LEFT JOIN tenants tn ON c.tenant_id = tn.id
+                WHERE pr.owner_id = ? AND COALESCE(p.voided,0) = 0
+                  AND c.contract_type != 'مصروف'
+                  AND p.pay_date >= ? AND p.pay_date <= ?
+                ORDER BY p.pay_date, p.id""",
+             (owner_id, first.isoformat(), last.isoformat()))
+    gross = sum((D(p["amount"]) for p in pays), D0)
+    calc = owner_payout_calc(gross, owner["commission_pct"] or 0)
+    by_property = {}
+    for p in pays:
+        entry = by_property.setdefault(p["property_id"],
+                                       {"property_id": p["property_id"],
+                                        "property": p["property"], "collected": D0, "payments": 0})
+        entry["collected"] += D(p["amount"])
+        entry["payments"] += 1
+    existing = q("""SELECT * FROM owner_payouts WHERE owner_id=? AND period=?
+                    ORDER BY id DESC""", (owner_id, str(period).strip()))
+    return {"owner": owner, "period": str(period).strip(),
+            "from": first.isoformat(), "to": last.isoformat(),
+            "payments": pays, "by_property": list(by_property.values()),
+            "existing_payouts": existing, **calc}
+
+def record_owner_payout(owner_id, period, deductions=None, method="تحويل بنكي",
+                        reference="", status="قيد الصرف", pay_date=None, notes="",
+                        commission_pct=None, allow_duplicate=False, user_id=None):
+    """Snapshot the statement into a payout row (amounts frozen at record time)."""
+    stmt = owner_statement(owner_id, period)
+    if stmt["existing_payouts"] and not allow_duplicate:
+        raise ValueError(t("dup_payout"))
+    lines, ded_total = _deduction_lines(deductions)
+    pct = stmt["commission_pct"] if commission_pct in (None, "") else D(commission_pct)
+    calc = owner_payout_calc(stmt["gross"], pct, ded_total)
+    if calc["net"] < 0:
+        raise ValueError(t("payout_negative"))
+    if method not in PAYOUT_METHODS:
+        method = "تحويل بنكي"
+    if status not in PAYOUT_STATUSES:
+        status = "قيد الصرف"
+    pay_date = norm_date(pay_date) or today_s()
+    pid = ex("""INSERT INTO owner_payouts(owner_id,period,gross,commission_pct,commission,
+                deductions,deduction_lines,net,pay_date,method,reference,status,notes,created_at)
+                VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+             (owner_id, stmt["period"], float(calc["gross"]), float(calc["commission_pct"]),
+              float(calc["commission"]), float(calc["deductions"]),
+              json.dumps(lines, ensure_ascii=False), float(calc["net"]), pay_date,
+              method, reference or "", status, notes or "", now()))
+    if user_id:
+        audit(user_id, "تسجيل صرفية مالك",
+              f"{stmt['owner']['name']} · {stmt['period']} · {fmt_money(calc['net'])}")
+    return pid
+
+def owner_payouts_list(owner_id=None):
+    sql = """SELECT p.*, o.name AS owner_name FROM owner_payouts p
+             LEFT JOIN owners o ON p.owner_id=o.id"""
+    params = ()
+    if owner_id is not None:
+        sql += " WHERE p.owner_id=?"
+        params = (owner_id,)
+    return q(sql + " ORDER BY p.period DESC, p.id DESC", params)
+
+def set_payout_status(payout_id, status, user_id=None):
+    if status not in PAYOUT_STATUSES:
+        raise ValueError(t("status"))
+    ex("UPDATE owner_payouts SET status=? WHERE id=?", (status, payout_id))
+    return True
+
+def delete_owner_payout(payout_id, user_id=None):
+    row = q1("SELECT period FROM owner_payouts WHERE id=?", (payout_id,))
+    ex("DELETE FROM owner_payouts WHERE id=?", (payout_id,))
+    if user_id: audit(user_id, "حذف صرفية مالك", f"#{payout_id} · {row['period'] if row else ''}")
+    return True
+
 SYNC_LOCK = threading.Lock()
 SYNC_PULL_PAGE = 1000
 SYNC_PULL_MAX_PAGES = 200
+# Incremental pull re-reads this much history before the watermark, because
+# updated_at is stamped by each device's clock: a device whose clock runs
+# behind can push a record older than our watermark. A full pull at least
+# every SYNC_FULL_PULL_DAYS bounds how long such a record can stay unseen.
+SYNC_PULL_OVERLAP = timedelta(days=2)
+SYNC_FULL_PULL_DAYS = 7
 
-SYNC_TABLES = ("properties", "units", "tenants", "contracts", "payments", "tickets", "fiscal_years")
+SYNC_TABLES = ("owners", "properties", "units", "tenants", "contracts", "payments", "tickets", "owner_payouts", "fiscal_years")
 SYNC_FIELDS = {
+    "owners": ("name", "phone", "email", "commission_pct", "notes", "created_at"),
+    "owner_payouts": ("period", "gross", "commission_pct", "commission", "deductions",
+                      "deduction_lines", "net", "pay_date", "method", "reference",
+                      "status", "notes", "created_at"),
     "properties": ("name", "type", "address", "city", "region", "notes", "created_at"),
     "units": ("unit_no", "floor", "area", "bedrooms", "bathrooms", "rent", "status", "notes"),
     "tenants": ("name", "id_no", "phone", "email", "address", "work", "notes", "opening_balance",
@@ -3376,6 +3627,8 @@ SYNC_FIELDS = {
     "fiscal_years": ("start_date", "end_date", "created_at"),
 }
 SYNC_REFS = {
+    "properties": {"owner_id": ("owners", "owner_uid", False)},
+    "owner_payouts": {"owner_id": ("owners", "owner_uid", True)},
     "units": {"property_id": ("properties", "property_uid", True)},
     "contracts": {"unit_id": ("units", "unit_uid", True), "tenant_id": ("tenants", "tenant_uid", False)},
     "payments": {"contract_id": ("contracts", "contract_uid", True)},
@@ -3478,12 +3731,109 @@ def refresh_token_set(token):
         setting_set("sync_refresh_token", token)
         setting_set("sync_refresh_token_enc", "")
 
+def _ensure_sync_conflicts_table(con):
+    """Local backup of local edits that lost a sync conflict.
+
+    Rows are never synced or auto-deleted; they exist so an overwritten
+    unpushed edit can be inspected/recovered by hand instead of vanishing.
+    The UNIQUE key makes re-pulling the same conflict (incremental-pull
+    overlap) idempotent.
+    """
+    con.execute("""CREATE TABLE IF NOT EXISTS sync_conflicts(
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        tbl TEXT NOT NULL, uid TEXT NOT NULL, reason TEXT NOT NULL,
+        local_updated_at TEXT, remote_updated_at TEXT,
+        local_data TEXT, remote_data TEXT, created_at TEXT NOT NULL,
+        UNIQUE(tbl, uid, reason, local_updated_at, remote_updated_at))""")
+
+def _backup_sync_conflict(con, tbl, uid, reason, local_row, rec):
+    _ensure_sync_conflicts_table(con)
+    local_data = dict(local_row) if local_row is not None else None
+    cur = con.execute(
+        "INSERT OR IGNORE INTO sync_conflicts"
+        "(tbl, uid, reason, local_updated_at, remote_updated_at, local_data, remote_data, created_at)"
+        " VALUES(?,?,?,?,?,?,?,?)",
+        (tbl, uid, reason,
+         local_data.get("updated_at") if local_data else None,
+         rec.get("updated_at"),
+         json.dumps(local_data, ensure_ascii=False, default=str) if local_data else None,
+         json.dumps(rec, ensure_ascii=False, default=str),
+         utc_now()))
+    return cur.rowcount > 0
+
+# --- Pure conflict decisions (unit-tested in tests/test_sync_conflicts.py) ---
+def sync_local_is_dirty(local_dt, last_push_dt):
+    """True when a local edit has not been pushed yet.
+
+    With no recorded push, every local record is unpushed. Records applied
+    from the server carry the remote timestamp, which is <= the push-start
+    watermark recorded after that sync, so they do not read as dirty.
+    """
+    return bool(local_dt) and (last_push_dt is None or local_dt > last_push_dt)
+
+def sync_decide_delete(local_dt, remote_dt, last_push_dt):
+    """'apply', 'apply_conflict' (backs up a dirty local edit first),
+    'keep_local' (local edit is newer than the delete: resurrect it), or
+    'skip' (unusable remote timestamp: never delete on a guess)."""
+    if remote_dt is None:
+        return "skip"
+    if local_dt is not None and local_dt > remote_dt:
+        return "keep_local"
+    if sync_local_is_dirty(local_dt, last_push_dt):
+        return "apply_conflict"
+    return "apply"
+
+def sync_decide_live(local_dt, remote_dt, last_push_dt):
+    """'apply', 'apply_conflict' (remote wins over a dirty local edit,
+    which is backed up first), or 'skip' (local is same/newer)."""
+    if remote_dt is None:
+        return "skip"
+    if local_dt is not None and local_dt >= remote_dt:
+        return "skip"
+    if sync_local_is_dirty(local_dt, last_push_dt):
+        return "apply_conflict"
+    return "apply"
+
+def sync_filter_push(records, server_versions):
+    """Split outgoing records into (to_push, skipped_older).
+
+    server_versions maps (tbl, uid) -> server updated_at datetime. A record
+    is pushed only when it is strictly newer than the server copy (or the
+    server has none), so a stale device cannot roll the server back.
+    """
+    to_push, skipped = [], 0
+    for rec in records:
+        server_dt = server_versions.get((rec.get("tbl"), rec.get("uid")))
+        local_dt = parse_ts(rec.get("updated_at"))
+        if server_dt is not None and (local_dt is None or local_dt <= server_dt):
+            skipped += 1
+            continue
+        to_push.append(rec)
+    return to_push, skipped
+
+def sync_pull_since(watermark, last_full_pull, now=None):
+    """ISO timestamp for an incremental pull, or None for a full pull.
+
+    Full pull when there is no watermark yet or the last full pull is
+    older than SYNC_FULL_PULL_DAYS (bounds clock-skew misses); otherwise
+    watermark minus the overlap window.
+    """
+    wm = parse_ts(watermark)
+    if wm is None:
+        return None
+    now = now or datetime.now(timezone.utc)
+    full = parse_ts(last_full_pull)
+    if full is None or now - full > timedelta(days=SYNC_FULL_PULL_DAYS):
+        return None
+    return to_iso(wm - SYNC_PULL_OVERLAP)
+
 def ensure_sync_schema():
     con = get_db_connection()
     try:
         con.execute("""CREATE TABLE IF NOT EXISTS sync_tombstones(
             tbl TEXT NOT NULL, uid TEXT NOT NULL, deleted_at TEXT NOT NULL,
             PRIMARY KEY(tbl, uid))""")
+        _ensure_sync_conflicts_table(con)
         for tbl in SYNC_TABLES:
             cols = {r[1] for r in con.execute(f"PRAGMA table_info({tbl})").fetchall()}
             if not cols: continue
@@ -3528,7 +3878,7 @@ def ensure_sync_schema():
 
 def sync_export():
     maps = {}
-    for tbl in ("properties", "units", "tenants", "contracts"):
+    for tbl in ("owners", "properties", "units", "tenants", "contracts"):
         maps[tbl] = {r["id"]: r["uid"] for r in q(f"SELECT id, uid FROM {tbl}")}
     out = []
     for tbl in SYNC_TABLES:
@@ -3544,14 +3894,37 @@ def sync_export():
         out.append({"tbl": t["tbl"], "uid": t["uid"], "data": {}, "updated_at": t["deleted_at"], "deleted": True})
     return out
 
-def sync_collect_push(last_push_at):
+def sync_collect_push(last_push_at, force=()):
+    """Records changed since the last push, plus any (tbl, uid) in force.
+
+    Forced records are local edits that just survived a newer-looking
+    server tombstone; they must be re-pushed (resurrected) even if their
+    timestamp predates the last-push watermark, or the server would keep
+    the delete and every other device would lose the record.
+    """
     records = sync_export()
+    # A recreated fiscal year can leave both a live row and its old
+    # tombstone; sending both would duplicate the primary key in one
+    # upsert batch. Keep only the newest record per (tbl, uid).
+    newest = {}
+    for r in records:
+        key = (r["tbl"], r["uid"])
+        stamp = parse_ts(r["updated_at"])
+        if key not in newest or (stamp is not None and
+                                 (parse_ts(newest[key]["updated_at"]) is None
+                                  or stamp >= parse_ts(newest[key]["updated_at"]))):
+            newest[key] = r
+    records = list(newest.values())
     last = parse_ts(last_push_at)
     if not last: return records
-    return [r for r in records if (parse_ts(r["updated_at"]) or last) > last]
+    forced = set(force or ())
+    return [r for r in records
+            if (parse_ts(r["updated_at"]) or last) > last
+            or (r["tbl"], r["uid"]) in forced]
 
 def sync_apply_records(records):
-    stats = {"applied": 0, "skipped": 0, "deleted": 0, "overwritten": 0}
+    stats = {"applied": 0, "skipped": 0, "deleted": 0, "overwritten": 0,
+             "conflicts": 0, "resurrect": []}
     last_push_dt = parse_ts(setting_get("sync_last_push"))
     valid = [r for r in records if isinstance(r, dict) and r.get("tbl") in SYNC_FIELDS and r.get("uid")]
     deletes = sorted([r for r in valid if r.get("deleted")], key=lambda r: -SYNC_TABLES.index(r["tbl"]))
@@ -3567,6 +3940,30 @@ def sync_apply_records(records):
                 local = con.execute(f"SELECT * FROM {tbl} WHERE uid=?", (uid,)).fetchone()
             if rec.get("deleted"):
                 if not local: continue
+                local_dt = parse_ts(local["updated_at"])
+                decision = sync_decide_delete(local_dt, parse_ts(rec.get("updated_at")), last_push_dt)
+                if decision == "skip":
+                    log.warning("Sync delete without usable timestamp ignored %s/%s", tbl, uid)
+                    stats["skipped"] += 1
+                    continue
+                if decision == "keep_local":
+                    # Local edit is newer than the delete: keep it and have
+                    # the caller re-push it so the server tombstone is
+                    # replaced instead of silently erasing the edit here.
+                    if _backup_sync_conflict(con, tbl, uid, "delete_vs_edit", local, rec):
+                        stats["conflicts"] += 1
+                    con.commit()
+                    stats["resurrect"].append((tbl, uid))
+                    log.warning("Sync delete older than local edit kept local %s/%s "
+                                "(local %s, deleted %s)", tbl, uid,
+                                local["updated_at"], rec.get("updated_at"))
+                    continue
+                if decision == "apply_conflict":
+                    # Delete wins, but the local edit was never pushed:
+                    # back it up in the same transaction as the delete.
+                    if _backup_sync_conflict(con, tbl, uid, "delete_over_dirty", local, rec):
+                        stats["conflicts"] += 1
+                        stats["overwritten"] += 1
                 if tbl == "fiscal_years":
                     year = local["year"]
                     con.execute("DELETE FROM year_openings WHERE year=?", (year,))
@@ -3583,12 +3980,12 @@ def sync_apply_records(records):
                 continue
 
             remote_dt = parse_ts(rec.get("updated_at"))
-            if not remote_dt:
-                stats["skipped"] += 1
-                continue
             local_dt = parse_ts(local["updated_at"]) if local else None
-            if local and local_dt and local_dt >= remote_dt: continue
-            overwritten = bool(local and local_dt and last_push_dt and local_dt > last_push_dt)
+            decision = sync_decide_live(local_dt, remote_dt, last_push_dt)
+            if decision == "skip":
+                if not remote_dt: stats["skipped"] += 1
+                continue
+            overwritten = decision == "apply_conflict"
             if overwritten:
                 log.warning("Sync replaced unsynced local edit %s/%s (local %s, remote %s)",
                             tbl, uid, local["updated_at"], rec.get("updated_at"))
@@ -3609,6 +4006,8 @@ def sync_apply_records(records):
             if missing:
                 stats["skipped"] += 1
                 continue
+            if overwritten and _backup_sync_conflict(con, tbl, uid, "overwrite_dirty", local, rec):
+                stats["conflicts"] += 1
 
             remote_iso = to_iso(remote_dt)
             cols = list(SYNC_FIELDS[tbl]) + list(refs.keys())
@@ -3642,6 +4041,10 @@ def sync_apply_records(records):
                 cid = local["id"] if local else new_id
                 if cid: regenerate_installments(cid, con=con)
                 refresh_unit_status(refs.get("unit_id") or (local["unit_id"] if local else None), con=con)
+            # A live record that just won must not keep a stale local
+            # tombstone: pushing both would re-delete it (and duplicate
+            # the primary key inside one upsert batch).
+            con.execute("DELETE FROM sync_tombstones WHERE tbl=? AND uid=?", (tbl, uid))
             con.commit()
             stats["applied"] += 1
             if overwritten: stats["overwritten"] += 1
@@ -3667,7 +4070,11 @@ class CloudClient:
     def __init__(self, url=None, key=None):
         self.url = (url if url is not None else setting_get("sync_url", SYNC_DEFAULT_URL)).strip().rstrip("/")
         self.key = (key if key is not None else (setting_get("sync_key") or SYNC_DEFAULT_KEY)).strip()
-        if not self.url.startswith("http") or not self.key:
+        # Credentials/tokens go to this URL: HTTPS only, except a local
+        # dev server on loopback.
+        _u = urllib.parse.urlparse(self.url)
+        _local = _u.hostname in ("localhost", "127.0.0.1", "::1")
+        if not self.key or not (_u.scheme == "https" or (_u.scheme == "http" and _local)):
             raise CloudError(t("cloud_required"))
 
     def _request(self, method, path, body=None, token=None, extra_headers=None):
@@ -3698,10 +4105,14 @@ class CloudClient:
         return self._request("POST", "/auth/v1/token?grant_type=refresh_token",
                              {"refresh_token": refresh_token}) or {}
 
-    def pull(self, token):
+    def pull(self, token, since=None):
         out, seen, offset = [], set(), 0
+        since_filter = ""
+        if since:
+            since_filter = "&updated_at=gt." + urllib.parse.quote(str(since), safe="")
         for _ in range(SYNC_PULL_MAX_PAGES):
             page = self._request("GET", "/rest/v1/sync_records?select=tbl,uid,data,updated_at,deleted"
+                                        + since_filter +
                                         f"&order=updated_at.asc,tbl.asc,uid.asc"
                                         f"&limit={SYNC_PULL_PAGE}&offset={offset}", token=token) or []
             if not isinstance(page, list) or not page: break
@@ -3718,28 +4129,88 @@ class CloudClient:
             log.warning("Sync pull stopped after %s pages (%s records); more may remain", SYNC_PULL_MAX_PAGES, len(out))
         return out
 
+    def server_versions(self, token, records):
+        """{(tbl, uid): updated_at datetime} for the given records."""
+        versions = {}
+        uids = sorted({str(r["uid"]) for r in records if r.get("uid")})
+        for i in range(0, len(uids), 50):
+            chunk = uids[i:i + 50]
+            in_list = ",".join('"' + u.replace('"', "") + '"' for u in chunk)
+            path = ("/rest/v1/sync_records?select=tbl,uid,updated_at&uid=in.("
+                    + urllib.parse.quote(in_list, safe=",()\"") + ")")
+            for row in self._request("GET", path, token=token) or []:
+                if isinstance(row, dict):
+                    versions[(row.get("tbl"), row.get("uid"))] = parse_ts(row.get("updated_at"))
+        return versions
+
     def push(self, token, records):
-        if not records: return 0
-        total = 0
+        """Push newest-wins; returns (pushed, skipped_older).
+
+        Preferred path is the rento_sync_push RPC (supabase_setup.sql),
+        whose ON CONFLICT ... WHERE excluded.updated_at > current makes
+        the check atomic on the server. Projects that have not re-run the
+        setup SQL return 404 for the RPC; then fall back to fetching the
+        server versions first and only merge-duplicates records that are
+        strictly newer. That fallback narrows, but cannot fully close,
+        the race between the version check and the write.
+        """
+        if not records: return 0, 0
+        pushed = skipped = 0
+        rpc_available = True
         for i in range(0, len(records), 200):
             chunk = records[i:i + 200]
-            self._request("POST", "/rest/v1/sync_records?on_conflict=owner,tbl,uid", chunk, token=token,
-                          extra_headers={"Prefer": "resolution=merge-duplicates,return=minimal"})
-            total += len(chunk)
-        return total
+            if rpc_available:
+                try:
+                    applied = self._request("POST", "/rest/v1/rpc/rento_sync_push",
+                                            {"records": chunk}, token=token)
+                except CloudError as e:
+                    if e.status != 404:
+                        raise
+                    rpc_available = False
+                    log.warning("rento_sync_push RPC missing; re-run supabase_setup.sql "
+                                "for atomic newest-wins push, using checked fallback")
+                else:
+                    applied = int(applied) if isinstance(applied, (int, float)) else len(chunk)
+                    pushed += applied
+                    skipped += len(chunk) - applied
+                    continue
+            to_push, older = sync_filter_push(chunk, self.server_versions(token, chunk))
+            skipped += older
+            if to_push:
+                self._request("POST", "/rest/v1/sync_records?on_conflict=owner,tbl,uid", to_push,
+                              token=token,
+                              extra_headers={"Prefer": "resolution=merge-duplicates,return=minimal"})
+                pushed += len(to_push)
+        if skipped:
+            log.warning("Sync push skipped %s record(s) not newer than the server copy", skipped)
+        return pushed, skipped
 
 def cloud_sync_with_token(client, access_token):
-    remote = client.pull(access_token)
+    since = sync_pull_since(setting_get("sync_pull_watermark"),
+                            setting_get("sync_last_full_pull"))
+    remote = client.pull(access_token, since=since)
     stats = sync_apply_records(remote)
     push_start = utc_now()
-    outgoing = sync_collect_push(setting_get("sync_last_push"))
-    pushed = client.push(access_token, outgoing)
+    outgoing = sync_collect_push(setting_get("sync_last_push"), force=stats["resurrect"])
+    pushed, push_skipped = client.push(access_token, outgoing)
     setting_set("sync_last_sync", datetime.now().strftime("%Y-%m-%d %H:%M"))
     setting_set("sync_last_push", push_start)
+    # Advance the pull watermark only when nothing was skipped: a skipped
+    # record (e.g. missing parent) must be re-pulled next sync, not
+    # stranded behind the watermark. Overlap + weekly full pull cover
+    # records stamped by a behind-running device clock.
+    if stats["skipped"] == 0:
+        stamps = [parse_ts(r.get("updated_at")) for r in remote if isinstance(r, dict)]
+        stamps = [s for s in stamps if s]
+        if stamps:
+            setting_set("sync_pull_watermark", to_iso(max(stamps)))
+        if since is None:
+            setting_set("sync_last_full_pull", push_start)
     ex("DELETE FROM sync_tombstones WHERE deleted_at <= ?", (push_start,))
     return {"pulled": len(remote), "pushed": pushed, "applied": stats["applied"],
             "deleted": stats["deleted"], "skipped": stats["skipped"],
-            "overwritten": stats["overwritten"]}
+            "overwritten": stats["overwritten"], "conflicts": stats["conflicts"],
+            "push_skipped": push_skipped, "resurrected": len(stats["resurrect"])}
 
 def cloud_connect(url, key, email, password, remember=True, keep=True):
     client = CloudClient(url, key)
@@ -3761,6 +4232,8 @@ def cloud_connect(url, key, email, password, remember=True, keep=True):
     cloud_store_password(password if remember else "")
     if old_email and old_email != email.strip():
         setting_set("sync_last_push", "")
+        setting_set("sync_pull_watermark", "")
+        setting_set("sync_last_full_pull", "")
     return cloud_sync_with_token(client, tok["access_token"])
 
 def cloud_auto_connect():
@@ -3807,9 +4280,9 @@ def cloud_error_text(exc):
     return str(exc)
 
 ROLE_PAGES = {
-    "admin":      ["dashboard","properties","units","tenants","contracts","payments","live_balances","installments","fiscal_years","tickets","reports","users","audit_logs","cloud","settings"],
-    "manager":    ["dashboard","properties","units","tenants","contracts","payments","live_balances","installments","fiscal_years","tickets","reports","settings"],
-    "accountant": ["dashboard","contracts","payments","live_balances","installments","fiscal_years","reports","settings"],
+    "admin":      ["dashboard","owners","properties","units","tenants","contracts","payments","live_balances","installments","fiscal_years","tickets","reports","users","audit_logs","cloud","settings"],
+    "manager":    ["dashboard","owners","properties","units","tenants","contracts","payments","live_balances","installments","fiscal_years","tickets","reports","settings"],
+    "accountant": ["dashboard","owners","contracts","payments","live_balances","installments","fiscal_years","reports","settings"],
     "leasing":    ["dashboard","properties","units","tenants","contracts","live_balances","installments","tickets","settings"],
     "maintenance":["dashboard","units","tickets","settings"],
 }
