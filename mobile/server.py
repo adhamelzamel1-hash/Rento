@@ -124,11 +124,11 @@ class Handler(BaseHTTPRequestHandler):
     def _error(self, status, message):
         self._json({"error": message}, status)
 
-    def _body(self):
+    def _body(self, max_bytes=2_000_000):
         length = int(self.headers.get("Content-Length") or 0)
         if length <= 0:
             return {}
-        if length > 2_000_000:
+        if length > max_bytes:
             raise ApiError("Payload too large", 413)
         raw = self.rfile.read(length)
         try:
@@ -315,6 +315,79 @@ class Handler(BaseHTTPRequestHandler):
                 query.get("to", [""])[0] or None))
             return
 
+        if path == "/api/aging" and method == "GET":
+            self._require_page(user, "reports")
+            raw_year = query.get("year", [None])[0]
+            self._json(svc.aging("ALL" if raw_year == "all" else _int(raw_year)))
+            return
+        if path == "/api/followup" and method == "POST":
+            self._require_page(user, "dashboard")
+            data = self._body()
+            cid = _int(data.get("contract_id"))
+            if not cid:
+                raise ApiError(core.t("no_data"))
+            self._json({"ok": True, "followup": svc.save_followup(cid, data, user["id"])})
+            return
+
+        # ---- maintenance tickets
+        if path == "/api/tickets" and method == "GET":
+            self._require_page(user, "tickets")
+            self._json({"tickets": svc.tickets()})
+            return
+        if path == "/api/tickets" and method == "POST":
+            self._require_page(user, "tickets")
+            svc.save_ticket(self._body(), user["id"])
+            self._json({"ok": True})
+            return
+        if (m := re.fullmatch(r"/api/tickets/(\d+)", path)):
+            self._require_page(user, "tickets")
+            if method == "PUT":
+                svc.save_ticket(self._body(), user["id"], int(m.group(1)))
+            elif method == "DELETE":
+                svc.delete_ticket(int(m.group(1)), user["id"])
+            else:
+                self._error(405, "Method not allowed")
+                return
+            self._json({"ok": True})
+            return
+
+        # ---- import
+        if path == "/api/import/preview" and method == "POST":
+            self._require_admin(user)
+            data = self._body(max_bytes=12_000_000)
+            self._json(svc.import_preview(data.get("table"), data.get("filename"), data.get("content_base64")))
+            return
+        if path == "/api/import/apply" and method == "POST":
+            self._require_admin(user)
+            data = self._body(max_bytes=12_000_000)
+            self._json(svc.import_apply(data.get("table"), data.get("filename"),
+                                        data.get("content_base64"), user["id"]))
+            return
+
+        # ---- backups
+        if path == "/api/backups" and method == "GET":
+            self._require_admin(user)
+            self._json(svc.backups())
+            return
+        if path == "/api/backups" and method == "POST":
+            self._require_admin(user)
+            self._json(svc.create_backup(user["id"]))
+            return
+        if path == "/api/backups/restore" and method == "POST":
+            self._require_admin(user)
+            data = self._body()
+            result = svc.restore_backup(data.get("name"), user["id"])
+            # The restore replaced settings (where sessions live): issue a fresh session.
+            cookie = None
+            try:
+                token = _session_create(user["id"])
+                cookie = (f"rento_session={token}; Path=/; HttpOnly; SameSite=Lax; "
+                          f"Max-Age={SESSION_COOKIE_MAX_AGE}")
+            except Exception:
+                pass
+            self._json({"ok": True, **result}, cookie=cookie)
+            return
+
         # ---- cloud
         if path == "/api/cloud" and method == "GET":
             self._require_admin(user)
@@ -435,8 +508,13 @@ class Handler(BaseHTTPRequestHandler):
 
         # ---- downloads
         elif path == "/api/export/xlsx" and method == "GET":
-            self._require_admin(user)  # full workbook export
-            self._send_export(exporter.workbook_xlsx(EXPORT_ROOT), "xlsx")
+            if query.get("kind", [""])[0] == "aging":
+                self._require_page(user, "reports")
+                year = _int(query.get("year", [None])[0])
+                self._send_export(exporter.aging_xlsx(EXPORT_ROOT, year), "xlsx")
+            else:
+                self._require_admin(user)  # full workbook export
+                self._send_export(exporter.workbook_xlsx(EXPORT_ROOT), "xlsx")
         elif path == "/api/export/pdf" and method == "GET":
             kind = query.get("kind", ["contracts"])[0]
             year = _int(query.get("year", [None])[0])
@@ -462,6 +540,9 @@ class Handler(BaseHTTPRequestHandler):
             elif kind == "contract-statement" and ident:
                 self._require_page(user, "reports")
                 result = exporter.contract_statement_pdf(EXPORT_ROOT, ident)
+            elif kind == "aging":
+                self._require_page(user, "reports")
+                result = exporter.aging_pdf(EXPORT_ROOT, year)
             else:
                 raise ApiError("Unknown export")
             self._send_export(result, "pdf")
@@ -604,6 +685,10 @@ def _int(value):
 
 def make_server(db_path, host="127.0.0.1", port=8765):
     svc.setup(db_path)
+    try:
+        core.auto_backup()
+    except Exception:
+        core.log.exception("Startup backup failed")
     os.makedirs(EXPORT_ROOT, exist_ok=True)
     httpd = ThreadingHTTPServer((host, port), Handler)
     httpd.daemon_threads = True

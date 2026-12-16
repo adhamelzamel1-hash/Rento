@@ -21,7 +21,7 @@ from rento_core import _parse_sort_key
 UI_OK = "#15803D"
 UI_WARN = "#B45309"
 UI_DANGER = "#B91C1C"
-DESKTOP_VERSION = "4.1"
+DESKTOP_VERSION = "4.1.1"
 
 
 def sync_runtime_settings():
@@ -1299,8 +1299,9 @@ class RPMSApp:
         panel.pack(fill="x", padx=30, pady=(0, 10))
         header = tk.Frame(panel, bg=TH["card"])
         header.pack(fill="x", padx=12, pady=(8, 4))
-        tk.Label(header, text=f"{t('needs_followup')} ({len(rows)})", bg=TH["card"], fg=TH["text"],
-                 font=("Segoe UI", get_font_size(11), "bold")).pack(side=side, padx=5)
+        head_lbl = tk.Label(header, text=f"{t('needs_followup')} ({len(rows)})", bg=TH["card"], fg=TH["text"],
+                            font=("Segoe UI", get_font_size(11), "bold"))
+        head_lbl.pack(side=side, padx=5)
         note_lbl = tk.Label(header, bg=TH["card"], fg=TH["muted"], font=("Segoe UI", get_font_size(9)))
         note_lbl.pack(side=opposite, padx=6)
 
@@ -1311,13 +1312,32 @@ class RPMSApp:
             ("upcoming", f"{t('due_within_7')} · {fmt_money(ov['upcoming_total'])}"),
         )
         chips = {}
+        frow = tk.Frame(panel, bg=TH["card"]); frow.pack(fill="x", padx=12, pady=(0, 4))
+        prop_rows = q("SELECT id, name FROM properties ORDER BY name")
+        prop_opts = [(t("all_properties"), None)] + [(r["name"] or f"#{r['id']}", r["id"]) for r in prop_rows]
+        tk.Label(frow, text=f"{t('filter_property')}:", bg=TH["card"], fg=TH["muted"],
+                 font=("Segoe UI", get_font_size(9), "bold")).pack(side=side, padx=(0, 6))
+        var_prop = tk.StringVar(value=prop_opts[0][0])
+        cmb_prop = ttk.Combobox(frow, textvariable=var_prop, values=[o[0] for o in prop_opts],
+                                state="readonly", width=18, font=("Segoe UI", get_font_size(9)))
+        cmb_prop.current(0)
+        cmb_prop.pack(side=side)
+        tk.Label(frow, text=f"{t('search_followup')}:", bg=TH["card"], fg=TH["muted"],
+                 font=("Segoe UI", get_font_size(9), "bold")).pack(side=side, padx=(14, 6))
+        var_search = tk.StringVar(value="")
+        ent_search = tk.Entry(frow, textvariable=var_search, width=28, bg=TH["input"], fg=TH["text"],
+                              insertbackground=TH["text"], bd=0, font=("Segoe UI", get_font_size(9)),
+                              justify="right" if arabic else "left")
+        ent_search.pack(side=side, ipady=4)
 
         body = tk.Frame(panel, bg=TH["card"]); body.pack(fill="x", padx=12, pady=(0, 8))
         tree_wrap = tk.Frame(body, bg=TH["card"]); tree_wrap.pack(side=side, fill="x", expand=True)
-        columns = ("party", "unit", "contract", "due", "status", "remaining")
+        columns = ("party", "unit", "contract", "due", "status", "remaining", "installment")
         heads = {"party": t("party"), "unit": t("unit"), "contract": t("contract"),
-                 "due": t("due_date"), "status": t("status"), "remaining": t("remaining")}
-        widths = {"party": 175, "unit": 165, "contract": 95, "due": 95, "status": 135, "remaining": 105}
+                 "due": t("due_date"), "status": t("status"), "remaining": t("remaining"),
+                 "installment": t("installment_label")}
+        widths = {"party": 160, "unit": 150, "contract": 90, "due": 95, "status": 125,
+                  "remaining": 105, "installment": 85}
         tree = ttk.Treeview(tree_wrap, columns=columns, show="headings", height=6, selectmode="browse",
                             displaycolumns=columns[::-1] if arabic else columns)
         for c in columns:
@@ -1369,6 +1389,10 @@ class RPMSApp:
             note = tk.Label(box, text="", bg=TH["card"], fg=UI_WARN, anchor=anc, justify=("right" if arabic else "left"),
                             wraplength=250, font=("Segoe UI", get_font_size(9)))
             note.pack(fill="x", pady=(0, 6))
+            fu_lbl = tk.Label(box, text="", bg=TH["card"], fg=TH["muted"], anchor=anc,
+                              justify=("right" if arabic else "left"), wraplength=250,
+                              font=("Segoe UI", get_font_size(9)))
+            fu_lbl.pack(fill="x", pady=(0, 6))
             btns = tk.Frame(box, bg=TH["card"]); btns.pack(fill="x")
             pay_btn = tk.Button(btns, text=t("record_payment"), command=lambda: collect_selected(),
                                 bg=navy, fg="white", activebackground=navy_soft, activeforeground="white",
@@ -1379,12 +1403,17 @@ class RPMSApp:
                                bg=TH["btn2"], fg=TH["text"], bd=0, padx=10, pady=5,
                                font=("Segoe UI", get_font_size(9)), cursor="hand2")
             wa_btn.pack(side=side_col, padx=4)
+            fu_btn = tk.Button(btns, text=t("followup_log"), command=lambda: followup_selected(),
+                               bg=TH["btn2"], fg=TH["text"], bd=0, padx=10, pady=5,
+                               font=("Segoe UI", get_font_size(9)), cursor="hand2")
+            fu_btn.pack(side=side_col, padx=4)
             acct_btn = tk.Button(box, text=t("tenant_account"), command=lambda: account_selected(),
                                  bg=TH["btn2"], fg=TH["text"], bd=0, padx=10, pady=5,
                                  font=("Segoe UI", get_font_size(9)), cursor="hand2")
             acct_btn.pack(fill="x", pady=(6, 0))
             return {"box": box, "name": name, "meta": meta, "status": status, "due": due,
-                    "amt": amt, "note": note, "pay": pay_btn, "wa": wa_btn, "acct": acct_btn}
+                    "amt": amt, "note": note, "fu_lbl": fu_lbl, "pay": pay_btn, "wa": wa_btn,
+                    "fu": fu_btn, "acct": acct_btn}
 
         side_wrap = tk.Frame(body, bg=TH["card"], width=265)
         side_wrap.pack_propagate(False)
@@ -1429,13 +1458,19 @@ class RPMSApp:
             if row and row.get("tenant_id"):
                 self.tenant_account(row["tenant_id"])
 
+        def followup_selected():
+            row = selected_row()
+            if row and row.get("contract_id"):
+                self.followup_dialog(row)
+
         def paint_details(view, row):
             if not row:
                 view["name"].configure(text="—")
-                for key in ("meta", "status", "due", "amt", "note"):
+                for key in ("meta", "status", "due", "amt", "note", "fu_lbl"):
                     view[key].configure(text="")
                 view["pay"].configure(state="disabled")
                 view["wa"].configure(state="disabled")
+                view["fu"].configure(state="disabled")
                 view["acct"].configure(state="disabled")
                 return
             view["name"].configure(text=row["party"])
@@ -1446,13 +1481,28 @@ class RPMSApp:
             if row["paid"] > D("0.005"):
                 amount_txt += f"   ({t('paid')}: {fmt_money(row['paid'])})"
             view["amt"].configure(text=amount_txt)
+            notes = []
+            if row["kind"] != "opening" and row.get("installment_count") and row.get("seq"):
+                notes.append(f"{t('installment_of') % (row['seq'], row['installment_count'])}")
+            if row["kind"] != "opening" and D(row.get("contract_remaining") or 0) > D(row["remaining"]) + D("0.005"):
+                notes.append(f"{t('contract_remaining_total')}: {fmt_money(row['contract_remaining'])}")
             if row["kind"] == "opening":
-                note = t("opening_balance_due")
+                notes.insert(0, t("opening_balance_due"))
             elif not row["can_collect"]:
-                note = t("collect_oldest_first")
-            else:
-                note = ""
-            view["note"].configure(text=note)
+                notes.append(t("collect_oldest_first"))
+            view["note"].configure(text=" · ".join(notes))
+            fu = row.get("followup") or {}
+            fu_lines = []
+            if fu.get("promise_date"):
+                fu_lines.append(f"{t('followup_promise')}: {fu['promise_date']}")
+            if fu.get("note"):
+                fu_lines.append(f"{t('followup_note')}: {fu['note']}")
+            if fu.get("reminder_count"):
+                fu_lines.append(f"{t('reminder_count')}: {fu['reminder_count']}")
+            if fu.get("last_contacted_at"):
+                fu_lines.append(f"{t('last_contact')}: {str(fu['last_contacted_at'])[:10]}")
+            view["fu_lbl"].configure(text="\n".join(fu_lines))
+            view["fu"].configure(state="normal" if row.get("contract_id") else "disabled")
             can_pay = bool(row["can_collect"]) and "payments" in self.menu_buttons
             view["pay"].configure(state="normal" if can_pay else "disabled")
             view["wa"].configure(state="normal" if (row["overdue"] and row.get("wa")) else "disabled")
@@ -1476,11 +1526,21 @@ class RPMSApp:
             tree.delete(*tree.get_children())
             selected_rows.clear()
             shown = 0
+            pidx = cmb_prop.current()
+            prop_id = prop_opts[pidx][1] if pidx >= 0 else None
+            term = var_search.get().strip().lower()
             for row in rows:
                 if kind == "overdue" and not row["overdue"]:
                     continue
                 if kind == "upcoming" and row["overdue"]:
                     continue
+                if prop_id is not None and row.get("property_id") != prop_id:
+                    continue
+                if term:
+                    hay = " ".join(str(row.get(k) or "") for k in
+                                   ("party", "contract_no", "unit", "phone", "contract_id")).lower()
+                    if term not in hay:
+                        continue
                 tags = ["evenrow" if shown % 2 else "oddrow"]
                 if row["overdue"]:
                     tags.append("due")
@@ -1488,12 +1548,15 @@ class RPMSApp:
                     tags.append("open")
                 elif row["due_date"] and row["due_date"] <= today_iso:
                     tags.append("today")
+                inst_txt = ("—" if row["kind"] == "opening" or not row.get("installment_count")
+                            else f"{row['seq']} / {row['installment_count']}")
                 item = tree.insert("", "end", tags=tuple(tags), values=(
                     row["party"], row["unit"] or "—", row["contract_no"], row["due_date"] or "—",
-                    status_label(row), fmt_money(row["remaining"])))
+                    status_label(row), fmt_money(row["remaining"]), inst_txt))
                 selected_rows[item] = row
                 shown += 1
             tree.configure(height=min(8, max(3, shown)))
+            head_lbl.configure(text=f"{t('needs_followup')} ({shown})")
             if shown == 0:
                 note_lbl.configure(text=t("no_data"))
             elif kind in ("overdue", "all") and ov["has_opening"]:
@@ -1509,12 +1572,69 @@ class RPMSApp:
                             padx=10, pady=4, font=("Segoe UI", get_font_size(9), "bold"), cursor="hand2")
             btn.pack(side=side, padx=(0, 4))
             chips[key] = btn
+        cmb_prop.bind("<<ComboboxSelected>>", lambda e: show_filter(getattr(self, "_dash_filter", "all")))
+        var_search.trace_add("write", lambda *a: show_filter(getattr(self, "_dash_filter", "all")))
         show_filter(filter_key)
         panel.after_idle(apply_layout)
         self._show_followup = show_filter
         self._dash_tree = tree
         self._dash_rows = selected_rows
+        self._dash_refresh = update_details
 
+
+    def followup_dialog(self, row):
+        win = tk.Toplevel(self.root)
+        win.title(f"📝 {t('followup_log')} — {row['party']}")
+        win.configure(bg=TH["bg"]); win.transient(self.root); win.grab_set()
+        center_window(win, 470, 440)
+        side = "right" if CURRENT_LANG == "ar" else "left"
+        anchor = "e" if CURRENT_LANG == "ar" else "w"
+        fu = row.get("followup") or {}
+        tk.Label(win, text=row["party"], bg=TH["bg"], fg=TH["text"],
+                 font=("Segoe UI", get_font_size(13), "bold")).pack(anchor=anchor, padx=18, pady=(14, 2))
+        tk.Label(win, text=f"{row.get('contract_no') or ''} · {row.get('unit') or '—'} · {t('remaining')}: {fmt_money(row['remaining'])}",
+                 bg=TH["bg"], fg=TH["muted"], font=("Segoe UI", get_font_size(9))).pack(anchor=anchor, padx=18)
+        frm = tk.Frame(win, bg=TH["card"], padx=16, pady=14,
+                       highlightbackground=TH.get("card_border", "#334155"), highlightthickness=1)
+        frm.pack(fill="both", expand=True, padx=18, pady=12)
+        tk.Label(frm, text=t("promise_date"), bg=TH["card"], fg=TH["muted"],
+                 font=("Segoe UI", get_font_size(9), "bold")).pack(anchor=anchor)
+        var_date = tk.StringVar(value=fu.get("promise_date") or "")
+        ent_date = tk.Entry(frm, textvariable=var_date, bg=TH["input"], fg=TH["text"], bd=0,
+                            insertbackground=TH["text"], font=("Segoe UI", get_font_size(10)),
+                            justify="right" if CURRENT_LANG == "ar" else "left")
+        ent_date.pack(fill="x", pady=(4, 10), ipady=5)
+        tk.Label(frm, text=t("followup_note"), bg=TH["card"], fg=TH["muted"],
+                 font=("Segoe UI", get_font_size(9), "bold")).pack(anchor=anchor)
+        txt = tk.Text(frm, height=5, bg=TH["input"], fg=TH["text"], bd=0, insertbackground=TH["text"],
+                      font=("Segoe UI", get_font_size(10)), wrap="word")
+        txt.pack(fill="x", pady=(4, 10))
+        txt.insert("1.0", fu.get("note") or "")
+        var_contacted = tk.BooleanVar(value=False)
+        tk.Checkbutton(frm, text=t("mark_contacted"), variable=var_contacted, bg=TH["card"], fg=TH["text"],
+                       selectcolor=TH["input"], activebackground=TH["card"], activeforeground=TH["text"],
+                       font=("Segoe UI", get_font_size(10))).pack(anchor=anchor)
+        meta_txt = f"{t('last_contact')}: {str(fu.get('last_contacted_at') or '—')[:10]} · {t('reminder_count')}: {fu.get('reminder_count', 0)}"
+        tk.Label(frm, text=meta_txt, bg=TH["card"], fg=TH["muted"],
+                 font=("Segoe UI", get_font_size(9))).pack(anchor=anchor, pady=(8, 0))
+        btns = tk.Frame(win, bg=TH["bg"]); btns.pack(fill="x", padx=18, pady=(0, 14))
+
+        def save_fu():
+            try:
+                saved = save_followup(row["contract_id"], txt.get("1.0", "end").strip(),
+                                      var_date.get().strip(), bool(var_contacted.get()), self.user["id"])
+            except ValueError as e:
+                messagebox.showerror(t("error"), str(e), parent=win); return
+            row["followup"] = saved
+            win.destroy()
+            if getattr(self, "_dash_refresh", None):
+                self._dash_refresh()
+
+        tk.Button(btns, text=t("save"), command=save_fu, bg=TH["accent"], fg="white", padx=18, pady=7, bd=0,
+                  font=("Segoe UI", get_font_size(10), "bold"), cursor="hand2").pack(side=side, padx=4)
+        tk.Button(btns, text=t("cancel"), command=win.destroy, bg=TH["btn2"], fg=TH["text"], padx=18, pady=7, bd=0,
+                  font=("Segoe UI", get_font_size(10), "bold"), cursor="hand2").pack(side=side, padx=4)
+        ent_date.focus_set()
 
     def dashboard(self):
         self.set_active_page("dashboard")
@@ -1719,6 +1839,29 @@ class RPMSApp:
         self.make_table(f"🕵️‍♂️ {t('audit_logs')}", [("timestamp", t('timestamp'), 160), ("user", t('user'), 160), ("action", t('action'), 220), ("entity", t('details'), 280)], [(r[0], r[1], t_audit(r[2]), r[3]) for r in rows])
 
     # ---------- الإعدادات والنسخ الاحتياطي ----------
+    def restore_from_backup(self):
+        folder = backups_dir()
+        try:
+            os.makedirs(folder, exist_ok=True)
+        except OSError:
+            pass
+        path = filedialog.askopenfilename(title=t("backup_restore"), initialdir=folder,
+                                          filetypes=[("Database", "*.db"), ("All files", "*.*")])
+        if not path:
+            return
+        if not messagebox.askyesno(t("confirm"), t("restore_confirm"), parent=self.root):
+            return
+        try:
+            result = restore_backup(path, self.user["id"])
+        except ValueError as e:
+            messagebox.showerror(t("error"), str(e), parent=self.root); return
+        except Exception as e:
+            log.exception("Restore failed")
+            messagebox.showerror(t("error"), str(e), parent=self.root); return
+        sync_runtime_settings()
+        messagebox.showinfo(t("success"), f"{t('restore_done')}\n{t('backup')}: {result.get('safety', '—')}", parent=self.root)
+        self.settings()
+
     def settings(self):
         self.set_active_page("settings")
         self.clear(); self.header(f"🛠️ {t('settings')}")
@@ -1756,8 +1899,17 @@ class RPMSApp:
                 messagebox.showinfo(t("success"), t("backup_success"))
                 audit(self.user["id"], "نسخ احتياطي يدوي", "الإعدادات")
 
-        btn_backup = tk.Button(f, text=f"💾 {t('backup')}", command=manual_backup, bg="#D97706", fg="white", font=("Segoe UI", get_font_size(11), "bold"), pady=9, bd=0, cursor="hand2")
-        btn_backup.pack(fill="x", pady=10)
+        backup_row = tk.Frame(f, bg=TH["card"]); backup_row.pack(fill="x", pady=10)
+        bside = "right" if CURRENT_LANG == "ar" else "left"
+        tk.Button(backup_row, text=f"💾 {t('backup')}", command=manual_backup, bg="#D97706", fg="white",
+                  font=("Segoe UI", get_font_size(11), "bold"), pady=9, bd=0, cursor="hand2").pack(
+                      side=bside, fill="x", expand=True, padx=(0, 6))
+        if self.user.get("role") == "admin":
+            tk.Button(backup_row, text=f"♻️ {t('backup_restore')}", command=self.restore_from_backup, bg="#7C3AED", fg="white",
+                      font=("Segoe UI", get_font_size(11), "bold"), pady=9, bd=0, cursor="hand2").pack(
+                          side=bside, fill="x", expand=True, padx=(6, 0))
+        tk.Label(f, text=t("auto_backup_note"), bg=TH["card"], fg=TH["muted"], anchor=anchor_dir,
+                 font=("Segoe UI", get_font_size(9))).pack(fill="x", pady=(0, 6))
 
         # الختم والتوقيع في تقارير PDF
         pdf_side = "right" if CURRENT_LANG == "ar" else "left"
@@ -3367,7 +3519,8 @@ class RPMSApp:
         anchor = "e" if CURRENT_LANG == "ar" else "w"
 
         kinds = [("summary", t('rep_summary')), ("tenant", t('rep_tenant')),
-                 ("property", t('rep_property')), ("contract", t('rep_contract'))]
+                 ("property", t('rep_property')), ("contract", t('rep_contract')),
+                 ("aging", t('aging_report'))]
         kind = getattr(self, "_rep_kind", "summary")
         if kind not in [k for k, _ in kinds]: kind = "summary"
         self._rep_kind = kind
@@ -3465,7 +3618,7 @@ class RPMSApp:
             tk.Label(prow, text=f"· {t('period_hint')}", bg=TH["card"], fg=TH["muted"],
                      font=("Segoe UI", get_font_size(9))).pack(side=side, padx=6)
 
-        if kind != "summary":
+        if kind not in ("summary", "aging"):
             if scope_id is None or not subject_opts:
                 nob = tk.Frame(page, bg=TH["card"], padx=20, pady=16,
                                highlightbackground=TH.get("card_border", "#334155"), highlightthickness=1)
@@ -3476,6 +3629,8 @@ class RPMSApp:
                 rep = scoped_report(kind, scope_id, year, from_s or None, to_s or None)
                 subject_label = next((o[0] for o in subject_opts if o[1] == scope_id), "")
                 self.scoped_report_block(rep, kind, subject_label, period_txt, parent=page)
+        elif kind == "aging":
+            self.aging_report_block(year, parent=page)
 
         tot = financial_totals(None if custom else year, from_s or None, to_s or None)
         rev = tot["rev_net"]; exp = tot["exp_net"]
@@ -3510,6 +3665,9 @@ class RPMSApp:
         tk.Button(r1, text=f"👤 {t('export_tenant')}", command=self.export_tenant_picker, bg="#7C3AED", fg="white", padx=18, pady=9, bd=0, font=("Segoe UI", get_font_size(10), "bold")).pack(side=side, padx=6)
         tk.Button(r1, text=f"📈 {t('export_financial')}", command=self.export_financial_summary_pdf, bg="#B91C1C", fg="white", padx=18, pady=9, bd=0, font=("Segoe UI", get_font_size(10), "bold")).pack(side=side, padx=6)
         tk.Button(r1, text=f"🧾 {t('export_vat')}", command=lambda: self.export_vat_pdf(get_active_year()), bg="#0891B2", fg="white", padx=18, pady=9, bd=0, font=("Segoe UI", get_font_size(10), "bold")).pack(side=side, padx=6)
+        if kind == "aging":
+            tk.Button(r1, text=f"⏳ {t('export_aging')}", command=lambda: self.export_aging_pdf(year), bg="#B45309", fg="white", padx=18, pady=9, bd=0, font=("Segoe UI", get_font_size(10), "bold"), cursor="hand2").pack(side=side, padx=6)
+            tk.Button(r1, text=f"📊 {t('aging_report')} Excel", command=lambda: self.export_aging_xlsx(year), bg="#059669", fg="white", padx=18, pady=9, bd=0, font=("Segoe UI", get_font_size(10), "bold"), cursor="hand2").pack(side=side, padx=6)
 
         r2 = tk.Frame(pf, bg=TH["card"]); r2.pack(fill="x", pady=5)
         tk.Button(r2, text=f"📊 {t('export_contracts')}", command=lambda: self.export_table_pdf("contracts", t('contracts'), "SELECT c.contract_no, c.contract_type, COALESCE(t.name, c.landlord_name, '—'), u.unit_no, c.start_date, c.end_date, c.rent, c.apply_vat, c.status FROM contracts c LEFT JOIN tenants t ON c.tenant_id=t.id LEFT JOIN units u ON c.unit_id=u.id", [t('contract'), t('type'), t('party'), t('unit'), t('start_date'), t('end_date'), t('amount'), t('apply_vat'), t('status')], [2.5, 2, 3.5, 1.5, 2.2, 2.2, 2.8, 2.5, 2], money_cols=(6,), translators={1: t_type, 7: t_option, 8: t_status}), bg=TH["cyan"], fg="white", padx=18, pady=9, bd=0, font=("Segoe UI", get_font_size(10), "bold")).pack(side=side, padx=6)
@@ -3527,6 +3685,128 @@ class RPMSApp:
             set_active_year(year_opts[cmb_year.current()][1] if cmb_year.current() >= 0 else None)
             self.reports()
         cmb_year.bind("<<ComboboxSelected>>", on_year_change)
+
+    def aging_report_block(self, year, parent=None):
+        parent = parent or self.content
+        side = "right" if CURRENT_LANG == "ar" else "left"
+        anchor = "e" if CURRENT_LANG == "ar" else "w"
+        data = aging_report(year)
+        hrow = tk.Frame(parent, bg=TH["bg"]); hrow.pack(fill="x", padx=30, pady=(14, 4))
+        tk.Label(hrow, text=f"⏳ {t('aging_report')}", bg=TH["bg"], fg=TH["text"],
+                 font=("Segoe UI", get_font_size(13), "bold")).pack(side=side)
+        tk.Label(hrow, text=f"{t('as_of')}: {data['as_of']} · {t('year')}: {year if year else t('all_years')}",
+                 bg=TH["bg"], fg=TH["muted"], font=("Segoe UI", get_font_size(9))).pack(side=side, padx=10)
+        kf = tk.Frame(parent, bg=TH["bg"]); kf.pack(fill="x", padx=26, pady=2)
+        cards = [(b["label"], b["amount"], str(b["count"])) for b in data["buckets"]]
+        cards.append((t("overdue_total"), data["total"], str(data["count"])))
+        for i, (label, amount, cnt) in enumerate(cards):
+            kf.grid_columnconfigure(i, weight=1)
+            card = tk.Frame(kf, bg=TH["card"], padx=10, pady=9,
+                            highlightbackground=TH.get("card_border", "#334155"), highlightthickness=1)
+            card.grid(row=0, column=i, sticky="ew", padx=4)
+            tk.Label(card, text=f"{label} · {cnt}", bg=TH["card"], fg=TH["muted"],
+                     font=("Segoe UI", get_font_size(9), "bold")).pack(anchor=anchor)
+            tk.Label(card, text=fmt_money(amount), bg=TH["card"], fg="#F59E0B",
+                     font=("Segoe UI", get_font_size(11), "bold")).pack(anchor=anchor)
+        if not data["rows"]:
+            tk.Label(parent, text=t("no_data"), bg=TH["bg"], fg=TH["muted"],
+                     font=("Segoe UI", get_font_size(10))).pack(anchor=anchor, padx=30, pady=10)
+            return
+        frame = tk.Frame(parent, bg=TH["card"], highlightbackground=TH.get("card_border", "#334155"), highlightthickness=1)
+        frame.pack(fill="x", padx=30, pady=6)
+        cols = [("party", t("party"), 180), ("contract", t("contract"), 90), ("unit", t("unit"), 150),
+                ("due", t("due_date"), 95), ("late", t("days_late"), 70), ("bucket", t("bucket"), 110),
+                ("remaining", t("remaining"), 110), ("promise", t("promise_date"), 100),
+                ("note", t("followup_note"), 180)]
+        tree = ttk.Treeview(frame, columns=[c[0] for c in cols], show="headings",
+                            height=min(12, max(3, len(data["rows"]))))
+        for key, label, width in cols:
+            tree.heading(key, text=label)
+            tree.column(key, width=width, anchor="e" if key in ("party", "note") and CURRENT_LANG == "ar" else "center")
+        tree.tag_configure("oddrow", background=TH["card"]); tree.tag_configure("evenrow", background=TH["bg"])
+        for idx, r in enumerate(data["rows"]):
+            fu_data = r.get("followup") or {}
+            tree.insert("", "end", values=(
+                r["party"], r["contract_no"] or "—", r["unit"] or "—", r["due_date"] or "—",
+                r["days_late"], r["bucket_label"], fmt_money(r["remaining"]),
+                fu_data.get("promise_date") or "—", fu_data.get("note") or "—"),
+                tags=("oddrow" if idx % 2 == 0 else "evenrow",))
+        self.table_shell(frame, tree)
+        self.enable_tree_sorting(tree)
+        self.autofit_tree(tree)
+
+    def export_aging_pdf(self, year=None):
+        imports = self._pdf_imports()
+        if not imports: return
+        (A4, landscape, SimpleDocTemplate, Table, TableStyle, Paragraph, Spacer, getSampleStyleSheet, ParagraphStyle, colors, cm, pdfmetrics, TTFont) = imports
+        font_name = self._register_pdf_font(pdfmetrics, TTFont)
+        data = aging_report(year)
+        if not data["rows"]:
+            messagebox.showinfo(t("error"), t("no_data")); return
+        path = filedialog.asksaveasfilename(defaultextension=".pdf", initialfile=f"aging_{year or 'all'}_{today_s()}.pdf")
+        if not path: return
+        doc = SimpleDocTemplate(path, pagesize=landscape(A4), rightMargin=0.8*cm, leftMargin=0.8*cm, topMargin=1*cm, bottomMargin=2*cm)
+        story = []
+        S = getSampleStyleSheet()
+        title_style = ParagraphStyle('T', parent=S['Title'], fontName=font_name, fontSize=18, alignment=2 if CURRENT_LANG=='ar' else 0, textColor=colors.HexColor('#1e40af'))
+        sub = ParagraphStyle('S', parent=S['Normal'], fontName=font_name, fontSize=10, alignment=1, textColor=colors.grey)
+        cell = ParagraphStyle('C', parent=S['Normal'], fontName=font_name, fontSize=9, alignment=2 if CURRENT_LANG=='ar' else 0)
+        cellc = ParagraphStyle('CC', parent=S['Normal'], fontName=font_name, fontSize=9, alignment=1)
+        head = ParagraphStyle('H', parent=S['Normal'], fontName=font_name, fontSize=10, alignment=1, textColor=colors.white)
+        story.append(Paragraph(shape_ar(f"{t('aging_report')} — {year if year else t('all_years')}"), title_style))
+        story.append(Paragraph(shape_ar(f"{t('as_of')}: {data['as_of']} · {t('date')}: {now()}"), sub))
+        story.append(Spacer(1, 0.5*cm))
+        sdata = [[Paragraph(shape_ar(h), head) for h in (t('bucket'), t('count'), t('amount'))]]
+        for b in data["buckets"]:
+            sdata.append([Paragraph(shape_ar(b["label"]), cellc), Paragraph(shape_ar(str(b["count"])), cellc),
+                          Paragraph(shape_ar(fmt_money_pdf(b["amount"])), cellc)])
+        sdata.append([Paragraph(shape_ar(t("overdue_total")), head), Paragraph(shape_ar(str(data["count"])), head),
+                      Paragraph(shape_ar(fmt_money_pdf(data["total"])), head)])
+        stbl = Table(sdata, colWidths=[7*cm, 4*cm, 6*cm])
+        stbl.setStyle(TableStyle([('BACKGROUND', (0,0), (-1,0), colors.HexColor('#1e40af')),
+                                  ('BACKGROUND', (0,-1), (-1,-1), colors.HexColor('#b45309')),
+                                  ('GRID', (0,0), (-1,-1), 0.4, colors.grey), ('VALIGN', (0,0), (-1,-1), 'MIDDLE')]))
+        story.append(stbl); story.append(Spacer(1, 0.6*cm))
+        headers = [t('party'), t('contract'), t('unit'), t('due_date'), t('days_late'), t('bucket'), t('remaining'), t('promise_date'), t('followup_note')]
+        rows_pdf = [[Paragraph(shape_ar(h), head) for h in headers]]
+        for r in data["rows"]:
+            fu_data = r.get("followup") or {}
+            rows_pdf.append([Paragraph(shape_ar(r["party"] or "—"), cell),
+                             Paragraph(shape_ar(r["contract_no"] or "—"), cellc),
+                             Paragraph(shape_ar(r["unit"] or "—"), cellc),
+                             Paragraph(shape_ar(r["due_date"] or "—"), cellc),
+                             Paragraph(shape_ar(str(r["days_late"])), cellc),
+                             Paragraph(shape_ar(r["bucket_label"]), cellc),
+                             Paragraph(shape_ar(fmt_money_pdf(r["remaining"])), cellc),
+                             Paragraph(shape_ar(fu_data.get("promise_date") or "—"), cellc),
+                             Paragraph(shape_ar(fu_data.get("note") or "—"), cell)])
+        tbl = Table(rows_pdf, colWidths=[3.4*cm, 2.2*cm, 2.6*cm, 2.2*cm, 1.4*cm, 2.0*cm, 2.6*cm, 2.2*cm, 4.0*cm], repeatRows=1)
+        tbl.setStyle(TableStyle([('BACKGROUND', (0,0), (-1,0), colors.HexColor('#1e40af')), ('GRID', (0,0), (-1,-1), 0.4, colors.grey),
+                                  ('VALIGN', (0,0), (-1,-1), 'MIDDLE'), ('ROWBACKGROUNDS', (0,1), (-1,-1), [colors.white, colors.HexColor('#f9fafb')])]))
+        story.append(tbl)
+        story.extend(pdf_signature_block(font_name))
+        try: doc.build(story, onFirstPage=self.add_pdf_footer, onLaterPages=self.add_pdf_footer); open_file(path)
+        except Exception as e: messagebox.showerror(t("error"), str(e))
+
+    def export_aging_xlsx(self, year=None):
+        path = filedialog.asksaveasfilename(defaultextension=".xlsx", initialfile=f"aging_{year or 'all'}_{today_s()}.xlsx", filetypes=[("Excel", "*.xlsx")])
+        if not path: return
+        data = aging_report(year)
+        summary = [[b["label"], b["count"], float(b["amount"])] for b in data["buckets"]]
+        summary.append([t("overdue_total"), data["count"], float(data["total"])])
+        detail = [[r["party"], r["contract_no"] or "", r["unit"] or "", r["due_date"] or "", r["days_late"],
+                   r["bucket_label"], float(r["remaining"]), (r.get("followup") or {}).get("promise_date") or "",
+                   (r.get("followup") or {}).get("note") or ""] for r in data["rows"]]
+        try:
+            write_xlsx(path, [(t("aging_report")[:31], [t("bucket"), t("count"), t("amount")], summary),
+                              (t("aging_report")[:26] + " 2",
+                               [t("party"), t("contract"), t("unit"), t("due_date"), t("days_late"), t("bucket"),
+                                t("remaining"), t("promise_date"), t("followup_note")], detail)])
+        except Exception as e:
+            log.exception("Aging Excel export failed")
+            messagebox.showerror(t("error"), str(e)); return
+        audit(self.user["id"], "تصدير أعمار الديون Excel", os.path.basename(path))
+        messagebox.showinfo(t("success"), t("file_saved") % path)
 
     def _rep_scope_attr(self, kind):
         return {"tenant": "_rep_scope_tenant", "property": "_rep_scope_property",

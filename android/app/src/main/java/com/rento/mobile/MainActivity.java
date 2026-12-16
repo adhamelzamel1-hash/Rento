@@ -19,6 +19,8 @@ import android.view.ViewGroup;
 import android.webkit.CookieManager;
 import android.webkit.DownloadListener;
 import android.webkit.JavascriptInterface;
+import android.webkit.ValueCallback;
+import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
@@ -64,6 +66,8 @@ public class MainActivity extends FragmentActivity {
     private static Thread serverThread;
     private SharedPreferences prefs;
     private BiometricPrompt prompt;
+    private ValueCallback<Uri[]> fileCallback;
+    private static final int REQ_FILE_CHOOSER = 4701;
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -115,6 +119,27 @@ public class MainActivity extends FragmentActivity {
                     startActivity(new Intent(Intent.ACTION_VIEW, uri));
                 } catch (Exception e) {
                     Log.w(TAG, "no app for " + uri, e);
+                }
+                return true;
+            }
+        });
+        web.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback,
+                                             FileChooserParams params) {
+                if (fileCallback != null) {
+                    fileCallback.onReceiveValue(null);
+                }
+                fileCallback = callback;
+                Intent intent = new Intent(Intent.ACTION_GET_CONTENT);
+                intent.addCategory(Intent.CATEGORY_OPENABLE);
+                intent.setType("*/*");
+                try {
+                    startActivityForResult(Intent.createChooser(intent, "Rento"), REQ_FILE_CHOOSER);
+                } catch (Exception e) {
+                    Log.w(TAG, "file chooser failed", e);
+                    fileCallback = null;
+                    return false;
                 }
                 return true;
             }
@@ -172,6 +197,20 @@ public class MainActivity extends FragmentActivity {
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
         if (hasFocus) hideSystemBars();
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode != REQ_FILE_CHOOSER) return;
+        ValueCallback<Uri[]> callback = fileCallback;
+        fileCallback = null;
+        if (callback == null) return;
+        Uri[] result = null;
+        if (resultCode == RESULT_OK && data != null && data.getData() != null) {
+            result = new Uri[]{data.getData()};
+        }
+        callback.onReceiveValue(result);
     }
 
     @Override

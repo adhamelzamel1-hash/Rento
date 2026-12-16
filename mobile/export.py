@@ -309,6 +309,62 @@ def contract_statement_pdf(outdir, contract_id):
     return path, f"contract-{r['contract_no']}.pdf"
 
 
+def aging_pdf(outdir, year=None):
+    _font()
+    from reportlab.platypus import Spacer
+    data = core.aging_report(year)
+    scope = str(year) if year else core.t("all_years")
+    story = []
+    _header(story, f"Rento — {core.t('aging_report')}",
+            f"{core.t('as_of')}: {data['as_of']} · {scope}")
+    summary = [[b["label"], b["count"], b["amount"]] for b in data["buckets"]]
+    summary.append([core.t('overdue_total'), data["count"], data["total"]])
+    story.append(_table([core.t('bucket'), core.t('count'), core.t('amount')],
+                        summary, [140, 60, 110], money_cols=(2,)))
+    story.append(Spacer(1, 8))
+    rows = [[r.get("party") or "—", r.get("contract_no") or "", r.get("unit") or "—",
+             r.get("due_date") or "", r.get("days_late") or 0, r.get("bucket_label") or "",
+             r.get("remaining"), (r.get("followup") or {}).get("promise_date") or ""]
+            for r in data["rows"]]
+    if rows:
+        width = _page_width(True)
+        weights = [3.2, 2.0, 1.6, 2.0, 1.2, 2.2, 2.4, 2.0]
+        widths = [width * w / sum(weights) for w in weights]
+        story.append(_table([core.t('party'), core.t('contract'), core.t('unit'),
+                             core.t('due_date'), core.t('days_late'), core.t('bucket'),
+                             core.t('remaining'), core.t('promise_date')],
+                            rows, widths, money_cols=(6,)))
+    path = _out_path(outdir, "aging")
+    doc = _doc(path, landscape=True)
+    doc.build(story)
+    return path, "aging-report.pdf"
+
+
+def aging_xlsx(outdir, year=None):
+    data = core.aging_report(year)
+    scope = str(year) if year else core.t("all_years")
+    summary = [[b["label"], b["count"], float(b["amount"])] for b in data["buckets"]]
+    summary.append([core.t("overdue_total"), data["count"], float(data["total"])])
+    detail = [[r.get("party") or "", r.get("contract_no") or "", r.get("unit") or "",
+               r.get("due_date") or "", r.get("days_late") or 0, r.get("bucket_label") or "",
+               float(r.get("remaining") or 0),
+               (r.get("followup") or {}).get("promise_date") or "",
+               (r.get("followup") or {}).get("note") or ""]
+              for r in data["rows"]]
+    sheets = [
+        (core.t("aging_report")[:31],
+         [core.t("bucket"), core.t("count"), core.t("amount")], summary),
+        (core.t("aging_report")[:26] + " 2",
+         [core.t("party"), core.t("contract"), core.t("unit"), core.t("due_date"),
+          core.t("days_late"), core.t("bucket"), core.t("remaining"),
+          core.t("promise_date"), core.t("followup_note")], detail),
+    ]
+    stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+    path = os.path.join(outdir, f"rento-aging-{stamp}.xlsx")
+    core.write_xlsx(path, sheets)
+    return path, f"aging-report-{scope}.xlsx"
+
+
 def workbook_xlsx(outdir):
     sheets = core.build_export_workbook()
     stamp = datetime.now().strftime("%Y%m%d-%H%M%S")

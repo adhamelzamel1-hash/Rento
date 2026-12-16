@@ -816,6 +816,9 @@ TRANSLATIONS["ar"].update({
     "payment_receipt": "دفعة",
     "voided_label": "ملغاة",
     "no_dues": "لا توجد مستحقات مفتوحة.",
+    "installment_label": "القسط",
+    "installment_of": "قسط %s من %s",
+    "contract_remaining_total": "إجمالي متبقي العقد",
     "no_payments_period": "لا توجد دفعات في هذه الفترة.",
     "collect_oldest_first": "لا يمكن تحصيل هذا القسط مباشرة — سدّد أقدم قسط مفتوح في العقد أولاً.",
     "remaining_after": "المتبقي بعد الدفعة",
@@ -881,6 +884,9 @@ TRANSLATIONS["en"].update({
     "payment_receipt": "Payment",
     "voided_label": "Voided",
     "no_dues": "No open dues.",
+    "installment_label": "Installment",
+    "installment_of": "Installment %s of %s",
+    "contract_remaining_total": "Contract total remaining",
     "no_payments_period": "No payments in this period.",
     "collect_oldest_first": "This installment can't be collected directly — collect the oldest unpaid installment first.",
     "remaining_after": "Remaining after payment",
@@ -922,6 +928,61 @@ TRANSLATIONS["en"].update({
     "update_saved_manual": "The update was downloaded to:\n%s\nRun it manually to replace the current version.",
     "update_no_permission": "The update was downloaded to:\n%s\nBut the app folder is not writable. Run the update from there or move the app to a writable folder.",
     "update_bad_file": "The downloaded file is not a valid application.",
+})
+
+TRANSLATIONS["ar"].update({
+    "followup_log": "متابعة التحصيل", "followup_note": "ملاحظة المتابعة",
+    "promise_date": "تاريخ وعد السداد", "last_contact": "آخر تواصل",
+    "reminder_count": "عدد التذكيرات", "mark_contacted": "تم التواصل مع المستأجر",
+    "followup_saved": "تم حفظ المتابعة.", "followup_none": "لا توجد متابعة مسجلة.",
+    "followup_promise": "وعد بالسداد", "filter_property": "تصفية بالعقار",
+    "all_properties": "كل العقارات", "search_followup": "بحث بالاسم أو العقد أو الوحدة...",
+    "aging_report": "أعمار الديون المتأخرة", "bucket": "الفئة العمرية", "aging_1_30": "1-30 يوم",
+    "aging_31_60": "31-60 يوم", "aging_61_90": "61-90 يوم", "aging_90_plus": "أكثر من 90 يوم",
+    "as_of": "كما في", "export_aging": "تصدير أعمار الديون PDF",
+    "opening_balances": "أرصدة افتتاحية للمستأجرين",
+    "opening_balance_updated": "تم تحديث الرصيد الافتتاحي.",
+    "import_choose_file": "اختر ملف CSV أو Excel أولاً.", "import_too_large": "حجم الملف كبير جداً (الحد 8 ميجابايت).",
+    "import_preview": "معاينة الاستيراد", "import_apply": "تأكيد الاستيراد",
+    "backup_restore": "استعادة نسخة احتياطية",
+    "restore_confirm": "سيتم استبدال البيانات الحالية بمحتوى النسخة الاحتياطية. سيتم حفظ نسخة أمان تلقائياً قبل الاستعادة. متابعة؟",
+    "restore_done": "تمت استعادة النسخة الاحتياطية بنجاح.", "restore_invalid": "الملف المختار ليس نسخة احتياطية صالحة من Rento.",
+    "restore_missing": "النسخة الاحتياطية غير موجودة.", "backups": "النسخ الاحتياطية",
+    "backup_create": "إنشاء نسخة احتياطية الآن", "backup_created": "تم إنشاء النسخة الاحتياطية.",
+    "auto_backup_note": "نسخة احتياطية تلقائية يومياً (يُحتفظ بآخر 20 نسخة).",
+    "no_backups": "لا توجد نسخ احتياطية بعد.", "restore": "استعادة", "auto_daily": "تلقائي يومي",
+    "new_ticket": "طلب صيانة جديد", "no_tickets": "لا توجد طلبات صيانة.",
+    "issue_type": "نوع المشكلة", "ticket_no": "رقم التذكرة",
+    "expiring_alert": "عقود تنتهي خلال %s يوم: %s",
+    "audit_استعادة نسخة احتياطية": "Restore backup", "audit_إنشاء نسخة احتياطية": "Create backup",
+    "audit_حفظ متابعة تحصيل": "Save collection follow-up",
+})
+TRANSLATIONS["en"].update({
+    "followup_log": "Collection follow-up", "followup_note": "Follow-up note",
+    "promise_date": "Promised payment date", "last_contact": "Last contact",
+    "reminder_count": "Reminders", "mark_contacted": "Contacted the tenant",
+    "followup_saved": "Follow-up saved.", "followup_none": "No follow-up recorded yet.",
+    "followup_promise": "Promised", "filter_property": "Filter by property",
+    "all_properties": "All properties", "search_followup": "Search by name, contract or unit...",
+    "aging_report": "Overdue aging", "bucket": "Age bucket", "aging_1_30": "1-30 days",
+    "aging_31_60": "31-60 days", "aging_61_90": "61-90 days", "aging_90_plus": "Over 90 days",
+    "as_of": "As of", "export_aging": "Export aging PDF",
+    "opening_balances": "Tenant opening balances",
+    "opening_balance_updated": "Opening balance updated.",
+    "import_choose_file": "Choose a CSV or Excel file first.", "import_too_large": "File is too large (max 8 MB).",
+    "import_preview": "Import preview", "import_apply": "Confirm import",
+    "backup_restore": "Restore backup",
+    "restore_confirm": "Current data will be replaced with the backup contents. A safety backup is saved automatically first. Continue?",
+    "restore_done": "Backup restored successfully.", "restore_invalid": "The selected file is not a valid Rento backup.",
+    "restore_missing": "Backup not found.", "backups": "Backups",
+    "backup_create": "Create backup now", "backup_created": "Backup created.",
+    "auto_backup_note": "Automatic daily backup (last 20 copies kept).",
+    "no_backups": "No backups yet.", "restore": "Restore", "auto_daily": "Daily auto",
+    "new_ticket": "New maintenance ticket", "no_tickets": "No maintenance tickets.",
+    "issue_type": "Issue type", "ticket_no": "Ticket no",
+    "expiring_alert": "Contracts expiring within %s days: %s",
+    "audit_استعادة نسخة احتياطية": "Restore backup", "audit_إنشاء نسخة احتياطية": "Create backup",
+    "audit_حفظ متابعة تحصيل": "Save collection follow-up",
 })
 
 def t(key): return TRANSLATIONS.get(CURRENT_LANG, TRANSLATIONS["ar"]).get(key, key)
@@ -1092,6 +1153,7 @@ def init_db():
     CREATE INDEX IF NOT EXISTS idx_inst_contract ON installments(contract_id);
     CREATE INDEX IF NOT EXISTS idx_pay_contract ON payments(contract_id);
     CREATE INDEX IF NOT EXISTS idx_year_openings ON year_openings(year);
+    CREATE TABLE IF NOT EXISTS followup_notes(contract_id INTEGER PRIMARY KEY, note TEXT, promise_date TEXT, last_contacted_at TEXT, reminder_count INTEGER DEFAULT 0, created_at TEXT, updated_at TEXT);
     """)
     for stmt in (
         "ALTER TABLE contracts ADD COLUMN vat_inclusive TEXT DEFAULT 'غير شامل'",
@@ -1331,18 +1393,91 @@ def backup_db(dest):
     try: src.backup(dst)
     finally: dst.close(); src.close()
 
+def backups_dir():
+    return os.path.join(os.path.dirname(os.path.abspath(DB)), "backups")
+
 def auto_backup(keep=20):
-    if not os.path.exists(DB): return
-    backup_dir = os.path.join(os.path.dirname(DB), "backups")
+    """Daily automatic backup; skips if today's backup was already taken."""
+    if not os.path.exists(DB): return None
+    backup_dir = backups_dir()
     try:
         os.makedirs(backup_dir, exist_ok=True)
-        backup_db(os.path.join(backup_dir, f"rpms_backup_{datetime.now().strftime('%Y%m%d_%H%M%S')}.db"))
+        if setting_get("last_auto_backup", "") == today_s():
+            return None
+        dest = os.path.join(backup_dir, f"rpms_backup_{datetime.now().strftime('%Y%m%d_%H%M%S')}.db")
+        backup_db(dest)
+        setting_set("last_auto_backup", today_s())
     except Exception:
         log.exception("Automatic backup failed")
-        return
+        return None
     for f in sorted(glob.glob(os.path.join(backup_dir, "rpms_backup_*.db")))[:-keep]:
         try: os.remove(f)
         except OSError: pass
+    return dest
+
+def list_backups():
+    folder = backups_dir()
+    if not os.path.isdir(folder): return []
+    out = []
+    for name in os.listdir(folder):
+        if not name.lower().endswith(".db"): continue
+        path = os.path.join(folder, name)
+        if not os.path.isfile(path): continue
+        st = os.stat(path)
+        out.append({"name": name, "size": st.st_size,
+                    "modified": datetime.fromtimestamp(st.st_mtime).strftime("%Y-%m-%d %H:%M:%S"),
+                    "kind": "pre_restore" if name.startswith("rpms_pre_restore_") else "backup"})
+    out.sort(key=lambda r: r["name"], reverse=True)
+    return out
+
+def _valid_backup(path):
+    if not os.path.isfile(path) or os.path.getsize(path) < 1024:
+        return False
+    try:
+        con = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
+        try:
+            if con.execute("PRAGMA quick_check").fetchone()[0] != "ok":
+                return False
+            tables = {r[0] for r in con.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+            return {"users", "contracts", "properties", "settings"}.issubset(tables)
+        finally:
+            con.close()
+    except sqlite3.Error:
+        return False
+
+def restore_backup(source, user_id=None):
+    """Replace the live DB with a backup after validating it and saving a safety copy."""
+    folder = os.path.abspath(backups_dir())
+    if os.path.isabs(source):
+        path = os.path.abspath(source)
+    else:
+        path = os.path.abspath(os.path.join(folder, os.path.basename(source)))
+        if os.path.dirname(path) != folder:
+            raise ValueError(t("restore_missing"))
+    if not os.path.isfile(path):
+        raise ValueError(t("restore_missing"))
+    if not _valid_backup(path):
+        raise ValueError(t("restore_invalid"))
+    os.makedirs(folder, exist_ok=True)
+    safety = os.path.join(folder, f"rpms_pre_restore_{datetime.now().strftime('%Y%m%d_%H%M%S')}.db")
+    if os.path.exists(DB):
+        backup_db(safety)
+    src = sqlite3.connect(path)
+    dst = sqlite3.connect(DB)
+    try:
+        src.backup(dst)
+    finally:
+        dst.close()
+        src.close()
+    for suffix in ("-wal", "-shm", "-journal"):
+        try:
+            if os.path.exists(DB + suffix): os.remove(DB + suffix)
+        except OSError:
+            pass
+    init_db()
+    if user_id:
+        audit(user_id, "استعادة نسخة احتياطية", os.path.basename(path))
+    return {"restored": os.path.basename(path), "safety": os.path.basename(safety)}
 
 # ---------- ختم وتوقيع تقارير PDF ----------
 DOC_ASSET_DIR = os.path.join(BASE_DIR, "assets")
@@ -1580,15 +1715,60 @@ def _unit_label(prop, unit_no):
 def _collection_contacts():
     """Contract id -> tenant/contact info used by the collection worklist."""
     out = {}
-    for r in q("""SELECT c.id, c.tenant_id, c.start_date,
+    for r in q("""SELECT c.id, c.tenant_id, c.start_date, u.property_id,
                          COALESCE(t.name, c.landlord_name, '—') AS party,
                          COALESCE(t.phone, '') AS phone, COALESCE(t.rep_phone, '') AS rep_phone
-                  FROM contracts c LEFT JOIN tenants t ON c.tenant_id = t.id"""):
+                  FROM contracts c LEFT JOIN tenants t ON c.tenant_id = t.id
+                  LEFT JOIN units u ON c.unit_id = u.id"""):
         wa = tenant_wa_number(r)
         out[r["id"]] = {"tenant_id": r["tenant_id"], "start_date": r["start_date"],
+                        "property_id": r["property_id"],
                         "party": r["party"], "phone": r["phone"] or r["rep_phone"] or "",
                         "wa": wa if wa_usable(wa) else ""}
     return out
+
+def followup_map():
+    out = {}
+    try:
+        rows = q("SELECT * FROM followup_notes")
+    except sqlite3.OperationalError:
+        return out
+    for r in rows:
+        out[r["contract_id"]] = {
+            "note": r["note"] or "", "promise_date": r["promise_date"] or "",
+            "last_contacted_at": r["last_contacted_at"] or "",
+            "reminder_count": int(r["reminder_count"] or 0),
+        }
+    return out
+
+def save_followup(contract_id, note="", promise_date="", contacted=False, user_id=None):
+    c = q1("SELECT id, contract_no FROM contracts WHERE id=?", (contract_id,))
+    if not c:
+        raise ValueError(t("no_data"))
+    promise = ""
+    if str(promise_date or "").strip():
+        promise = norm_date(str(promise_date).strip())
+        if not promise:
+            raise ValueError(t("invalid_date"))
+    stamp = now()
+    con = get_db_connection()
+    try:
+        prev = con.execute("SELECT last_contacted_at, reminder_count FROM followup_notes WHERE contract_id=?",
+                           (contract_id,)).fetchone()
+        count = int((prev[1] if prev else 0) or 0) + (1 if contacted else 0)
+        last_contact = stamp if contacted else (prev[0] if prev else "")
+        con.execute("""INSERT INTO followup_notes(contract_id, note, promise_date, last_contacted_at, reminder_count, created_at, updated_at)
+                       VALUES(?,?,?,?,?,?,?)
+                       ON CONFLICT(contract_id) DO UPDATE SET note=excluded.note, promise_date=excluded.promise_date,
+                         last_contacted_at=excluded.last_contacted_at, reminder_count=excluded.reminder_count,
+                         updated_at=excluded.updated_at""",
+                    (contract_id, str(note or "").strip(), promise, last_contact, count, stamp, stamp))
+        con.commit()
+    finally:
+        con.close()
+    if user_id:
+        audit(user_id, "حفظ متابعة تحصيل", c["contract_no"] + (f" · {promise}" if promise else ""))
+    return followup_map().get(contract_id, {})
 
 def collection_overview(year=None):
     """Overdue + due-within-7 worklist plus the totals it reconciles against.
@@ -1601,7 +1781,9 @@ def collection_overview(year=None):
     today = date.today()
     horizon = today + timedelta(days=7)
     contacts = _collection_contacts()
+    followups = followup_map()
     all_rows = all_installment_rows()
+    balances = contract_balances(with_carried=True)
     first_open = {}
     for row in all_rows:
         if row["contract_type"] == "مصروف" or row["status"] == "paid":
@@ -1613,6 +1795,7 @@ def collection_overview(year=None):
             base = dict(base)
         cid = base["contract_id"] if "contract_id" in base else base["id"]
         info = contacts.get(cid, {})
+        bal = balances.get(cid) or {}
         return {
             "kind": kw.get("kind", "installment"), "contract_id": cid,
             "contract_no": base["contract_no"],
@@ -1629,6 +1812,10 @@ def collection_overview(year=None):
             "status": kw.get("status", base.get("status", "upcoming")),
             "can_collect": bool(kw.get("can_collect", False)),
             "phone": info.get("phone", ""), "wa": info.get("wa", ""),
+            "property_id": info.get("property_id"),
+            "followup": followups.get(cid, {}),
+            "installment_count": int(bal.get("installments") or 0),
+            "contract_remaining": D(bal.get("remaining", kw.get("remaining", base.get("remaining", D0)))),
         }
 
     rows = []
@@ -1648,7 +1835,6 @@ def collection_overview(year=None):
                                 can_collect=bool(first is not None and first["contract_id"] == row["contract_id"]
                                                  and first["seq"] == row["seq"]
                                                  and first["due_date"] == row["due_date"])))
-        balances = contract_balances()
         for cid, extra in standing_carried().items():
             if extra <= 0:
                 continue
@@ -1759,6 +1945,31 @@ def collection_overview(year=None):
         "upcoming_total": sum((r["remaining"] for r in upcoming_rows), D0),
         "overdue_count": len(overdue_rows), "upcoming_count": len(upcoming_rows),
         "opening_total": opening_total, "has_opening": opening_total > Decimal("0.005"),
+    }
+
+AGING_BUCKETS = (("1_30", 1, 30), ("31_60", 31, 60), ("61_90", 61, 90), ("90_plus", 91, None))
+
+def aging_report(year=None):
+    """Overdue worklist grouped into 1-30 / 31-60 / 61-90 / 90+ day buckets."""
+    ov = collection_overview(year)
+    rows = [r for r in ov["rows"] if r["overdue"]]
+    buckets = []
+    for key, lo, hi in AGING_BUCKETS:
+        part = [r for r in rows if r["days_late"] >= lo and (hi is None or r["days_late"] <= hi)]
+        buckets.append({"key": key, "label": t(f"aging_{key}"), "count": len(part),
+                        "amount": sum((r["remaining"] for r in part), D0)})
+    for r in rows:
+        for key, lo, hi in AGING_BUCKETS:
+            if r["days_late"] >= lo and (hi is None or r["days_late"] <= hi):
+                r["bucket"] = key
+                r["bucket_label"] = t(f"aging_{key}")
+                break
+    return {
+        "as_of": date.today().isoformat(), "year": ov["year"], "rows": rows,
+        "buckets": buckets,
+        "total": sum((r["remaining"] for r in rows), D0),
+        "count": len(rows),
+        "followup_pending": sum(1 for r in rows if (r.get("followup") or {}).get("promise_date")),
     }
 
 def collection_payments(year=None):
@@ -2403,7 +2614,7 @@ def header_key(value):
 def name_key(value):
     return " ".join(str(value or "").strip().split()).casefold()
 
-IMPORT_TABLES = ("properties", "units", "tenants", "contracts", "payments", "tickets")
+IMPORT_TABLES = ("properties", "units", "tenants", "contracts", "payments", "tickets", "opening_balances")
 
 IMPORT_TABLE_FIELDS = {
     "properties": {
@@ -2482,6 +2693,13 @@ IMPORT_TABLE_FIELDS = {
             ("notes", ("ملاحظات", "الملاحظات"), ("notes", "note")),
             ("voided", ("ملغاة", "ملغي"), ("voided", "void", "cancelled")),
             ("void_reason", ("سبب الإلغاء",), ("void reason", "void_reason")),
+        ],
+    },
+    "opening_balances": {
+        "required": ("tenant", "opening_balance"),
+        "fields": [
+            ("tenant", ("المستأجر", "اسم المستأجر", "المستاجر"), ("tenant", "tenant name")),
+            ("opening_balance", ("الرصيد الافتتاحي", "رصيد سابق", "الرصيد السابق", "المبلغ", "الرصيد"), ("opening balance", "opening_balance", "balance", "amount")),
         ],
     },
     "tickets": {
@@ -2811,6 +3029,16 @@ def _imp_ticket(get, refs, con):
                  now() if status == "مغلقة" else None))
     return "imported"
 
+def _imp_opening_balance(get, refs, con):
+    tenant = get("tenant")
+    if not tenant:
+        raise ValueError(t("import_missing_value") % import_field_label("opening_balances", "tenant"))
+    tid = refs["tenants_name"].get(name_key(tenant)) or refs["tenants_id"].get(name_key(tenant))
+    if not tid:
+        raise ValueError(t("import_ref_missing") % (t("tenants"), tenant))
+    con.execute("UPDATE tenants SET opening_balance=? WHERE id=?", (import_number(get("opening_balance")), tid))
+    return "imported"
+
 def import_dataset(table, headers, rows, user_id):
     if table not in IMPORT_TABLE_FIELDS:
         raise ValueError(t("import_unknown_table"))
@@ -2818,7 +3046,8 @@ def import_dataset(table, headers, rows, user_id):
     if missing:
         raise ValueError(t("import_missing") % ", ".join(import_field_label(table, k) for k in missing))
     handlers = {"properties": _imp_property, "units": _imp_unit, "tenants": _imp_tenant,
-                "contracts": _imp_contract, "payments": _imp_payment, "tickets": _imp_ticket}
+                "contracts": _imp_contract, "payments": _imp_payment, "tickets": _imp_ticket,
+                "opening_balances": _imp_opening_balance}
     refs = build_import_refs()
     imported = skipped = failed = 0
     errors = []
@@ -2847,6 +3076,22 @@ def import_dataset(table, headers, rows, user_id):
     if imported:
         audit(user_id, "استيراد بيانات", f"{t(table)} · {imported}")
     return {"imported": imported, "skipped": skipped, "failed": failed, "errors": errors}
+
+def import_preview(table, headers, rows, limit=8):
+    """Validate headers for a table and return mapping status plus sample rows."""
+    if table not in IMPORT_TABLE_FIELDS:
+        raise ValueError(t("import_unknown_table"))
+    mapping, missing, unknown = import_header_map(table, headers)
+    data_rows = [list(row) for row in rows if any(str(c or "").strip() for c in row)]
+    return {
+        "table": table, "headers": headers, "row_count": len(data_rows),
+        "missing": missing,
+        "missing_labels": [import_field_label(table, k) for k in missing],
+        "mapped": {k: headers[v] for k, v in mapping.items() if v < len(headers)},
+        "unknown": unknown,
+        "sample": [[("" if i >= len(r) or r[i] is None else str(r[i])) for i in range(len(headers))]
+                   for r in data_rows[:limit]],
+    }
 
 # ============================================================
 #  تصدير Excel وتنبيهات انتهاء العقود

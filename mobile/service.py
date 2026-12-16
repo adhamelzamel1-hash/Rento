@@ -4,8 +4,10 @@ Wraps rento_core so the HTTP layer stays thin. All accounting rules,
 validation and SQL live here or in rento_core – the phone shows the same
 numbers as the desktop app.
 """
+import base64
 import hashlib
 import json
+import tempfile
 import os
 import secrets
 import sys
@@ -36,7 +38,7 @@ except ImportError:
     pass
 
 
-APP_VERSION = "4.1-android"
+APP_VERSION = "4.1.1-android"
 class ApiError(Exception):
     def __init__(self, message, status=400):
         super().__init__(message)
@@ -271,6 +273,23 @@ def forms():
             {"key": "receipt_no", "label": core.t('receipt_no'), "type": "entry"},
             {"key": "notes", "label": core.t('notes'), "type": "text"},
         ]),
+        "ticket": _fields([
+            {"key": "ticket_no", "label": core.t('ticket_no'), "type": "entry"},
+            {"key": "unit_id", "label": core.t('unit'), "type": "combo",
+             "options": [(u["label"], u["id"]) for u in units]},
+            {"key": "tenant_id", "label": core.t('tenants'), "type": "combo", "optional": True,
+             "options": [(core.t('no_owner'), None)] + [(r["name"], r["id"]) for r in tenants]},
+            {"key": "issue_type", "label": core.t('issue_type'), "type": "combo",
+             "options": [("كهرباء", "كهرباء"), ("سباكة", "سباكة"), ("تكييف", "تكييف"), ("نجارة", "نجارة"), ("أخرى", "أخرى")]},
+            {"key": "description", "label": core.t('description'), "type": "text"},
+            {"key": "priority", "label": core.t('priority'), "type": "combo", "default": "متوسط",
+             "options": [("عاجل", "عاجل"), ("متوسط", "متوسط"), ("عادي", "عادي")]},
+            {"key": "status", "label": core.t('status'), "type": "combo", "default": "مفتوحة",
+             "options": [("مفتوحة", "مفتوحة"), ("قيد التنفيذ", "قيد التنفيذ"), ("مغلقة", "مغلقة"), ("ملغية", "ملغية")]},
+            {"key": "assigned_to", "label": core.t('assigned_to'), "type": "entry"},
+            {"key": "est_cost", "label": core.t('est_cost'), "type": "entry", "default": "0"},
+            {"key": "act_cost", "label": core.t('act_cost'), "type": "entry", "default": "0"},
+        ]),
     }
 
 
@@ -301,11 +320,21 @@ UI_LABEL_KEYS = (
     "wa_reminder_title wa_reminder_hint open_whatsapp no_wa_number account_current_balance "
     "opening_balance_label payment_history timeline invoice_installment payment_receipt voided_label "
     "no_dues no_payments_period collect_oldest_first remaining_after payment_saved no_collectable "
+    "installment_label installment_of contract_remaining_total "
     "expense_contract_label period back view_all stale_form "
     "inst_paid inst_partial inst_overdue inst_upcoming "
     "owners owner owner_statement owner_payouts commission_pct commission gross_collected "
     "deductions deduction net_payable record_payout payout_period payout_date payout_method "
-    "reference pending_status paid_status mark_paid no_owner"
+    "reference pending_status paid_status mark_paid no_owner "
+    "followup_log followup_note promise_date last_contact reminder_count mark_contacted "
+    "followup_saved followup_none followup_promise filter_property all_properties search_followup "
+    "aging_report aging_1_30 aging_31_60 aging_61_90 aging_90_plus as_of export_aging "
+    "opening_balances import_choose_file import_too_large import_preview import_apply "
+    "backup_restore restore_confirm restore_done restore_invalid restore_missing backups "
+    "backup_create backup_created auto_backup_note no_backups restore auto_daily "
+    "new_ticket no_tickets issue_type ticket_no expiring_alert "
+    "excel_format file_cancel modify confirm_delete "
+    "tickets import_data import_hint data_type file count browse preview aging_title"
 ).split()
 
 
@@ -389,6 +418,8 @@ def dashboard(year=None):
             "end_date": r["end_date"], "days_left": r["days_left"], "rent": float(r["gross"]),
         } for r in expiring]),
         "expiry_days": expiry_days,
+        "followup_props": [{"id": r["id"], "name": r["name"]} for r in core.q(
+            "SELECT id, name FROM properties ORDER BY name")],
         "collection": jsonable([{
             **row,
             "unit": row["unit"] or "—",
@@ -947,7 +978,7 @@ def delete_payout(pid, user_id):
 
 
 def reports(kind="summary", scope_id=None, year=None, from_s=None, to_s=None):
-    if kind not in ("summary", "tenant", "property", "contract"):
+    if kind not in ("summary", "tenant", "property", "contract", "aging"):
         kind = "summary"
     valid = [r["year"] for r in core.fiscal_years_list()]
     if year == "ALL":
@@ -966,7 +997,9 @@ def reports(kind="summary", scope_id=None, year=None, from_s=None, to_s=None):
         "totals": {"rev_net": float(totals["rev_net"]), "exp_net": float(totals["exp_net"]),
                    "vat_payable": float(totals["vat_payable"])},
     }
-    if kind != "summary" and scope_id is not None:
+    if kind == "aging":
+        data["aging"] = jsonable(core.aging_report(year))
+    if kind not in ("summary", "aging") and scope_id is not None:
         rep = core.scoped_report(kind, scope_id, year, from_s or None, to_s or None)
         data["report"] = jsonable({
             "total": rep["total"], "paid": rep["paid"], "remaining": rep["remaining"],
@@ -981,6 +1014,161 @@ def reports(kind="summary", scope_id=None, year=None, from_s=None, to_s=None):
                      if k in p.keys()} for p in rep["pays"]],
         })
     return data
+
+
+# ---------------------------------------------------------------- follow-up, aging, tickets
+
+def save_followup(contract_id, data, user_id):
+    try:
+        return jsonable(core.save_followup(contract_id, data.get("note") or "",
+                                           data.get("promise_date") or "",
+                                           bool(data.get("contacted")), user_id))
+    except ValueError as exc:
+        raise ApiError(str(exc))
+
+
+def aging(year=None):
+    if year == "ALL":
+        year = None
+    return jsonable(core.aging_report(year))
+
+
+def tickets():
+    rows = core.q("""SELECT tk.id, tk.ticket_no, tk.unit_id, tk.tenant_id, tk.issue_type,
+                            tk.description, tk.priority, tk.status, tk.assigned_to,
+                            tk.est_cost, tk.act_cost, tk.created_at, tk.resolved_at,
+                            COALESCE(u.unit_no, '') AS unit_no,
+                            COALESCE(p.name, '') AS prop,
+                            COALESCE(t.name, '') AS tenant_name
+                     FROM tickets tk
+                     LEFT JOIN units u ON tk.unit_id = u.id
+                     LEFT JOIN properties p ON u.property_id = p.id
+                     LEFT JOIN tenants t ON tk.tenant_id = t.id
+                     ORDER BY tk.id DESC""")
+    return jsonable([{**dict(r), "unit": " - ".join(x for x in (r["prop"], r["unit_no"]) if x) or "—"}
+                     for r in rows])
+
+
+def save_ticket(d, user_id, tid=None):
+    if d.get("unit_id") in (None, ""):
+        raise ApiError(core.t("need_unit"))
+    if not str(d.get("description") or "").strip():
+        raise ApiError(core.t("import_missing_value") % core.t('description'))
+    try:
+        est = core.pm(d.get("est_cost") or 0)
+        act = core.pm(d.get("act_cost") or 0)
+    except Exception:
+        raise ApiError(core.t("invalid_number"))
+    payload = {
+        "ticket_no": str(d.get("ticket_no") or "").strip(),
+        "unit_id": d.get("unit_id"), "tenant_id": d.get("tenant_id"),
+        "issue_type": d.get("issue_type") or "أخرى",
+        "description": str(d.get("description") or "").strip(),
+        "priority": d.get("priority") or "متوسط", "status": d.get("status") or "مفتوحة",
+        "assigned_to": str(d.get("assigned_to") or "").strip(),
+        "est_cost": est, "act_cost": act,
+    }
+    try:
+        core.save_ticket_record(payload, user_id, tid)
+    except ValueError as exc:
+        raise ApiError(str(exc))
+    return True
+
+
+def delete_ticket(tid, user_id):
+    core.ex("DELETE FROM tickets WHERE id=?", (tid,))
+    core.audit(user_id, "حذف تذكرة", f"#{tid}")
+    return True
+
+
+# ---------------------------------------------------------------- import / backup
+
+def _decode_import_file(filename, content_b64):
+    name = str(filename or "").lower()
+    ext = os.path.splitext(name)[1]
+    if ext not in (".csv", ".xlsx", ".xlsm", ".txt"):
+        raise ApiError(core.t("import_bad_file") % ext)
+    try:
+        raw = base64.b64decode(content_b64 or "", validate=True)
+    except Exception:
+        raise ApiError(core.t("import_bad_file") % "base64")
+    if len(raw) > 8 * 1024 * 1024:
+        raise ApiError(core.t("import_too_large"))
+    fd, path = tempfile.mkstemp(suffix=ext)
+    try:
+        with os.fdopen(fd, "wb") as fh:
+            fh.write(raw)
+        data = core.read_table_file(path)
+    except Exception as exc:
+        raise ApiError(core.t("import_bad_file") % exc)
+    finally:
+        try:
+            os.remove(path)
+        except OSError:
+            pass
+    data = [row for row in data if any(str(cell or "").strip() for cell in row)]
+    if len(data) < 2:
+        raise ApiError(core.t("import_nothing"))
+    headers = [str(cell or "").strip() for cell in data[0]]
+    while headers and not headers[-1]:
+        headers.pop()
+    if not headers:
+        raise ApiError(core.t("import_nothing"))
+    rows = [list(row[:len(headers)]) for row in data[1:]]
+    return headers, rows
+
+
+def import_preview(table, filename, content_b64):
+    if table not in core.IMPORT_TABLES:
+        raise ApiError(core.t("import_unknown_table"))
+    headers, rows = _decode_import_file(filename, content_b64)
+    try:
+        return jsonable(core.import_preview(table, headers, rows))
+    except ValueError as exc:
+        raise ApiError(str(exc))
+
+
+def import_apply(table, filename, content_b64, user_id):
+    if table not in core.IMPORT_TABLES:
+        raise ApiError(core.t("import_unknown_table"))
+    headers, rows = _decode_import_file(filename, content_b64)
+    try:
+        data = core.import_dataset(table, headers, rows, user_id)
+    except ValueError as exc:
+        raise ApiError(str(exc))
+    return jsonable({"table": table, **{k: data[k] for k in ("imported", "skipped", "failed", "errors")}})
+
+
+def backups():
+    return jsonable({"backups": core.list_backups(), "auto_note": core.t("auto_backup_note")})
+
+
+def create_backup(user_id):
+    from datetime import datetime as _dt
+    folder = core.backups_dir()
+    os.makedirs(folder, exist_ok=True)
+    stamp = _dt.now().strftime("%Y%m%d_%H%M%S")
+    path = os.path.join(folder, f"rpms_backup_{stamp}.db")
+    n = 1
+    while os.path.exists(path):
+        path = os.path.join(folder, f"rpms_backup_{stamp}_{n}.db")
+        n += 1
+    core.backup_db(path)
+    core.audit(user_id, "إنشاء نسخة احتياطية", os.path.basename(path))
+    for f in sorted(core.glob.glob(os.path.join(folder, "rpms_backup_*.db")))[:-20]:
+        try:
+            os.remove(f)
+        except OSError:
+            pass
+    return backups()
+
+
+def restore_backup(name, user_id):
+    try:
+        result = core.restore_backup(name, user_id)
+    except ValueError as exc:
+        raise ApiError(str(exc))
+    return jsonable(result)
 
 
 # ---------------------------------------------------------------- misc

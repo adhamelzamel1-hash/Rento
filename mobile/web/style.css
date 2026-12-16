@@ -453,3 +453,9 @@ input:focus, select:focus, textarea:focus {
   .view { max-width: 980px; }
   .followup-list-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 }
+
+/* ---------- 4.1.1 additions ---------- */
+.nav-item { min-width: 0; }
+.nav-item span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+input[type="file"] { padding: 9px 10px; font-size: 14px; }
+input[type="checkbox"] { accent-color: var(--accent); }
