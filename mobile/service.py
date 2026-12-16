@@ -36,7 +36,8 @@ except ImportError:
     pass
 
 
-APP_VERSION = "4.0-android"
+APP_VERSION = "4.1-android"
+TEST_BUILD = False
 UPDATE_REPO = "adhamelzamel1-hash/Rento"
 UPDATE_API = f"https://api.github.com/repos/{UPDATE_REPO}/releases?per_page=30"
 
@@ -55,6 +56,8 @@ def _version_tuple(text):
 
 def update_check():
     import urllib.request
+    if TEST_BUILD:
+        return {"current": APP_VERSION, "latest": None, "available": False, "test_build": True}
     current = _version_tuple(APP_VERSION)
     try:
         req = urllib.request.Request(UPDATE_API, headers={
@@ -325,7 +328,14 @@ UI_LABEL_KEYS = (
     "active_status overdue credit due_timing_ok password login_title sync_now sync_status "
     "cloud_signin cloud_email cloud_password cloud_url cloud_key cloud_remember cloud_keep "
     "cloud_last_sync cloud_ok cloud_fail year currency theme language font_size vat_rate_setting "
-    "change_password old_password new_password must_change_msg sync_signin_needed phone_call whatsapp"
+    "change_password old_password new_password must_change_msg sync_signin_needed phone_call whatsapp "
+    "rent_collected overdue_installments due_within_7 needs_followup upcoming_group due_today "
+    "opening_balance_included opening_balance_due tenant_account record_payment remind_whatsapp "
+    "wa_reminder_title wa_reminder_hint open_whatsapp no_wa_number account_current_balance "
+    "opening_balance_label payment_history timeline invoice_installment payment_receipt voided_label "
+    "no_dues no_payments_period collect_oldest_first remaining_after payment_saved no_collectable "
+    "expense_contract_label period back view_all stale_form "
+    "inst_paid inst_partial inst_overdue inst_upcoming"
 ).split()
 
 
@@ -374,12 +384,8 @@ def dashboard(year=None):
     elif year not in valid:
         year = core.get_active_year()
     totals = core.financial_totals(year)
-    if year is None:
-        overdue = sum((i["remaining"] for i in core.all_installment_rows()
-                       if i["status"] == "overdue" and i["contract_type"] != "مصروف"), core.D0)
-        overdue += core.standing_overdue()
-    else:
-        overdue = core.year_overdue_total(year)
+    overview = core.collection_overview(year)
+    overdue = overview["overdue_total"]
     try:
         expiry_days = _expiry_days()
     except Exception:
@@ -405,13 +411,20 @@ def dashboard(year=None):
             "end_date": r["end_date"], "days_left": r["days_left"], "rent": float(r["gross"]),
         } for r in expiring]),
         "expiry_days": expiry_days,
-        "collection": [{
-            "contract_id": row["contract_id"], "contract_no": row["contract_no"],
-            "seq": row["seq"], "party": row["party"], "due_date": row["due_date"],
-            "unit": " - ".join(x for x in (row["prop"], row["unit_no"]) if x) or "—",
-            "remaining": float(row["remaining"]), "can_collect": row["can_collect"],
-            "overdue": row["overdue"],
-        } for row in core.collection_followup(year)],
+        "collection": jsonable([{
+            **row,
+            "unit": row["unit"] or "—",
+        } for row in overview["rows"]]),
+        "collection_totals": {
+            "overdue": float(overview["overdue_total"]),
+            "overdue_sum": float(overview["overdue_sum"]),
+            "upcoming": float(overview["upcoming_total"]),
+            "overdue_count": overview["overdue_count"],
+            "upcoming_count": overview["upcoming_count"],
+            "opening_total": float(overview["opening_total"]),
+            "has_opening": overview["has_opening"],
+            "horizon": overview["horizon"],
+        },
         "occupancy": [{"status": r["status"], "label": core.t_status(r["status"]),
                        "count": r["count"], "pct": (r["count"] / unit_total) if unit_total else 0}
                       for r in units],
@@ -423,6 +436,21 @@ def dashboard(year=None):
             "payments": core.q1("SELECT COUNT(*) AS n FROM payments WHERE COALESCE(voided,0)=0")["n"],
         },
     }
+
+
+def collection_payments(year=None):
+    if year == "ALL":
+        year = None
+    return jsonable(core.collection_payments(year))
+
+
+def tenant_account(tid, year=None):
+    if year == "ALL":
+        year = None
+    try:
+        return jsonable(core.tenant_account(tid, year))
+    except ValueError as exc:
+        raise ApiError(str(exc), 404)
 
 
 # ---------------------------------------------------------------- properties & units

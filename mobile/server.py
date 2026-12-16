@@ -258,6 +258,11 @@ class Handler(BaseHTTPRequestHandler):
             year = "ALL" if raw == "all" else _int(raw)
             self._json(svc.dashboard(year))
             return
+        if path == "/api/collection/payments" and method == "GET":
+            raw = query.get("year", [None])[0]
+            year = "ALL" if raw == "all" else _int(raw)
+            self._json(svc.collection_payments(year))
+            return
         if path == "/api/balances" and method == "GET":
             self._json(svc.balances())
             return
@@ -311,7 +316,12 @@ class Handler(BaseHTTPRequestHandler):
             svc.save_tenant(self._body(), user["id"])
             self._json({"ok": True})
         elif (m := re.fullmatch(r"/api/tenants/(\d+)", path)):
-            self._crud_tenant(method, int(m.group(1)), user)
+            if method == "GET":
+                raw = query.get("year", [None])[0]
+                year = "ALL" if raw == "all" else _int(raw)
+                self._json(svc.tenant_account(int(m.group(1)), year))
+            else:
+                self._crud_tenant(method, int(m.group(1)), user)
         elif (m := re.fullmatch(r"/api/tenants/(\d+)/opening", path)) and method == "POST":
             data = self._body()
             svc.set_opening_balance(int(m.group(1)), data.get("amount"), user["id"])

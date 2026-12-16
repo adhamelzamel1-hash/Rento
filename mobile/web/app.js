@@ -172,6 +172,123 @@ function download(url) {
   a.remove();
 }
 
+function parseAmount(value) {
+  const arabic = "٠١٢٣٤٥٦٧٨٩";
+  const eastern = "۰۱۲۳۴۵۶۷۸۹";
+  const s = String(value ?? "").replace(/[٠-٩۰-۹]/g, (d) => {
+    const a = arabic.indexOf(d);
+    return String(a >= 0 ? a : eastern.indexOf(d));
+  }).replace(/[\s\u00a0]/g, "").replace(/٫/g, ".").replace(/[٬,]/g, "");
+  if (!/^\d+(\.\d+)?$/.test(s)) return NaN;
+  return Number(s);
+}
+
+function waLink(number, text) {
+  return `https://wa.me/${encodeURIComponent(number)}?text=${encodeURIComponent(text || "")}`;
+}
+
+function waDisplay(number) {
+  const n = String(number || "");
+  return n.startsWith("966") ? "0" + n.slice(3) : n;
+}
+
+function openExternal(url) {
+  const a = document.createElement("a");
+  a.href = url;
+  a.target = "_blank";
+  a.rel = "noopener";
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+}
+
+function openReminderSheet({ number, text, name }) {
+  const el = sheet(`
+    <h3>${esc(L("wa_reminder_title"))}</h3>
+    ${name ? `<div class="sheet-sub">${esc(name)}</div>` : ""}
+    <div class="recipient"><span class="muted">${esc(L("phone"))}</span><b>${esc(waDisplay(number))}</b></div>
+    <label class="lbl" for="wa-text">${esc(L("wa_reminder_title"))}</label>
+    <textarea id="wa-text" class="reminder-text" autocomplete="off">${esc(text)}</textarea>
+    <div class="note">${esc(L("wa_reminder_hint"))}</div>
+    <div class="form-actions">
+      <button class="btn primary" id="wa-open">${esc(L("open_whatsapp"))}</button>
+      <button class="btn ghost" data-close>${esc(L("cancel"))}</button>
+    </div>`);
+  el.querySelector("#wa-open").onclick = () => {
+    const msg = el.querySelector("#wa-text").value.trim();
+    if (!msg) { toast(L("wa_reminder_hint"), true); return; }
+    openExternal(waLink(number, msg));
+  };
+}
+
+function remindWhatsApp(row, name) {
+  if (!row.wa) { toast(L("no_wa_number"), true); return; }
+  const text = row.wa_text || "";
+  openReminderSheet({ number: row.wa, text, name: name || row.party });
+}
+
+function openCollectedSheet(year) {
+  return api(`/api/collection/payments${year ? `?year=${year}` : ""}`).then((d) => {
+    const el = sheet(`
+      <h3>${esc(L("rent_collected"))}</h3>
+      <div class="sheet-sub">${esc(L("period"))}: ${esc(d.period || "")}</div>
+      <div class="detail-grid">
+        <div class="d"><div class="k">${esc(L("rent_collected"))}</div><div class="v" style="direction:ltr;color:var(--green)">${money(d.total)}</div></div>
+        <div class="d"><div class="k">${esc(L("payments"))}</div><div class="v">${d.rows.length}</div></div>
+      </div>
+      <div class="list" style="max-height:48vh;overflow:auto">
+        ${d.rows.map((p) => `
+          <div class="pay-row" data-pay-contract="${p.contract_id || 0}" style="cursor:pointer">
+            <div>
+              <div style="font-weight:700">${esc(p.party)}</div>
+              <div class="muted" style="font-size:12px">${esc(p.unit || "—")} · ${esc(p.contract_no || "")} · ${esc(fmtDate(p.pay_date))}</div>
+              <div class="muted" style="font-size:12px">${esc(p.method_label || p.method || "")}${p.receipt_no ? " · " + esc(p.receipt_no) : ""}</div>
+            </div>
+            <div class="a" style="color:var(--green)">${money(p.amount)}</div>
+          </div>`).join("") || `<div class="empty">${esc(L("no_payments_period"))}</div>`}
+      </div>
+      <div class="form-actions">
+        <button class="btn ghost" id="col-pdf">${esc(L("export_payments"))}</button>
+        <button class="btn ghost" data-close>${esc(L("close"))}</button>
+      </div>`);
+    el.querySelector("#col-pdf").onclick = () => {
+      const q = new URLSearchParams({ kind: "payments" });
+      if (year && year !== "all") q.set("year", year);
+      download(`/api/export/pdf?${q}`);
+      toast(L("exported"));
+    };
+    el.querySelectorAll("[data-pay-contract]").forEach((r) => {
+      r.onclick = () => { const cid = Number(r.dataset.payContract); if (cid) { closeSheet(); contractDetail(cid); } };
+    });
+  }).catch((err) => toast(err.message, true));
+}
+
+function paymentForm(row, { onDone } = {}) {
+  const isOpening = row.kind === "opening";
+  const balance = Number(row.remaining || 0);
+  formSheet({
+    title: `${L("record_payment")} · ${row.contract_no}`,
+    sub: [row.party, row.unit, row.kind === "opening" ? L("opening_balance_due") : fmtDate(row.due_date), money(row.remaining)].filter(Boolean).join(" · "),
+    kind: "payment",
+    locked: ["contract_id", "due_date"],
+    initial: isOpening
+      ? { contract_id: row.contract_id, amount: row.remaining }
+      : { contract_id: row.contract_id, due_date: row.due_date, amount: row.remaining, installment_seq: row.seq, expected_remaining: row.remaining },
+    preview: (value) => {
+      const amount = parseAmount(value);
+      if (!Number.isFinite(amount) || amount <= 0) return L("amount_positive");
+      const cents = Math.round(amount * 100), total = Math.round(balance * 100);
+      if (cents > total) return `${L("remaining_after")}: — (${money(balance)})`;
+      return `${L("remaining_after")}: ${money((total - cents) / 100)}`;
+    },
+    onSave: async (data) => {
+      await api("/api/payments", { method: "POST", body: data });
+      toast(L("payment_saved"));
+      if (onDone) await onDone();
+    },
+  });
+}
+
 function applyTheme() {
   const p = (S.boot && S.boot.theme_palette) || {};
   const root = document.documentElement.style;
@@ -182,6 +299,12 @@ function applyTheme() {
     "--btn2": "btn2",
   };
   for (const [css, key] of Object.entries(map)) if (p[key]) root.setProperty(css, p[key]);
+  try {
+    root.setProperty("--navy", p.navy || "#0F1E3D");
+    root.setProperty("--navy-soft", p.navy_soft || "#1B2F5B");
+    root.setProperty("--gold", p.gold || "#C9A227");
+    root.setProperty("--gold-soft", p.gold_soft || "#E6C766");
+  } catch (e) { /* keep css defaults */ }
   document.documentElement.lang = S.lang;
   document.documentElement.dir = S.lang === "ar" ? "rtl" : "ltr";
   try {
@@ -343,13 +466,26 @@ const RENDER = {
   settings: renderSettings,
 };
 
+function currentRoute() {
+  const raw = (location.hash || "#/dashboard").replace(/^#\/?/, "").split("?")[0];
+  return raw || "dashboard";
+}
+
 async function go(page) {
-  if (!RENDER[page]) page = "dashboard";
-  S.page = page;
+  let route = page || "dashboard";
+  if (/^tenant\/\d+$/.test(route)) {
+    S.page = "tenants";
+  } else if (!RENDER[route]) {
+    route = "dashboard";
+    S.page = "dashboard";
+  } else {
+    S.page = route;
+  }
   nav();
   busy(true);
   try {
-    await RENDER[page]();
+    if (route.startsWith("tenant/")) await renderTenantAccount(Number(route.split("/")[1]));
+    else await RENDER[route]();
   } catch (err) {
     if (err.message !== "Session expired") toast(err.message, true);
   } finally {
@@ -359,7 +495,7 @@ async function go(page) {
 }
 
 window.addEventListener("hashchange", () => {
-  const page = (location.hash || "#/dashboard").replace("#/", "") || "dashboard";
+  const page = currentRoute();
   if (S.user) go(page);
 });
 
@@ -370,13 +506,15 @@ async function renderDashboard() {
   const d = await api(`/api/dashboard${year ? `?year=${year}` : ""}`);
   S.cache.dashYear = d.year || "all";
   setTitle(L("dashboard"));
+  const ct = d.collection_totals || { overdue: d.metrics.overdue, upcoming: 0, overdue_count: 0, upcoming_count: 0, has_opening: false, opening_total: 0 };
+  const rows = d.collection || [];
   const years = [`<button class="chip ${!d.year ? "active" : ""}" data-year="all">${esc(L("all_years"))}</button>`]
     .concat(d.years.map((y) => `<button class="chip ${y === d.year ? "active" : ""}" data-year="${y}">${y}</button>`));
   const occColors = { "مؤجرة": "var(--green)", "شاغرة": "var(--card-border)", "تحت الصيانة": "var(--amber)", "محجوزة": "var(--violet)" };
   const occ = d.occupancy.map((o) => `<span style="width:${(o.pct * 100).toFixed(1)}%;background:${occColors[o.status] || "var(--muted)"}"></span>`).join("");
   const occLegend = d.occupancy.map((o) => `<span class="badge ${o.status === "مؤجرة" ? "green" : o.status === "تحت الصيانة" ? "amber" : o.status === "محجوزة" ? "violet" : "gray"}">${esc(o.label)} ${o.count}</span>`).join(" ");
   const exp = d.expiring.map((c) => `
-    <div class="card tap" data-contract="${c.id}">
+    <div class="card tap" data-contract="${c.id}" tabindex="0" role="button">
       <div class="rowline"><span class="t">${esc(c.contract_no)}</span>
         <span class="badge ${c.days_left <= 7 ? "red" : "amber"}">${c.days_left} ${esc(L("day"))}</span></div>
       <div class="rowline" style="margin-top:4px"><span class="s">${esc(c.party)} · ${esc(c.unit)}</span>
@@ -386,9 +524,21 @@ async function renderDashboard() {
   view.innerHTML = `
     <div class="chips" style="margin:0 0 12px">${years.join("")}</div>
     <div class="kpis">
-      <div class="kpi"><div class="k">${esc(lblDash("cash_in"))}</div><div class="v green">${money(d.metrics.cash_in)}</div></div>
+      <button type="button" class="kpi tap flag" data-drill="collected" aria-label="${esc(L("rent_collected"))}">
+        <div class="k">${esc(L("rent_collected"))}</div><div class="v green">${money(d.metrics.cash_in)}</div>
+        <div class="sub">${esc(d.year ? String(d.year) : L("all_years"))} · ${esc(L("view_all"))}</div>
+      </button>
+      <button type="button" class="kpi tap" data-drill="overdue" aria-label="${esc(L("overdue_installments"))}">
+        <div class="k">${esc(L("overdue_installments"))}</div><div class="v red">${money(d.metrics.overdue)}</div>
+        <div class="sub">${ct.overdue_count} ${esc(L("contracts"))}${ct.has_opening ? ` · ${esc(L("opening_balance_included"))}` : ""}</div>
+      </button>
+      <button type="button" class="kpi tap" data-drill="upcoming" aria-label="${esc(L("due_within_7"))}">
+        <div class="k">${esc(L("due_within_7"))}</div><div class="v amber">${money(ct.upcoming)}</div>
+        <div class="sub">${ct.upcoming_count} ${esc(L("contracts"))} · ${esc(L("upcoming_group"))}</div>
+      </button>
       <div class="kpi"><div class="k">${esc(lblDash("cash_out"))}</div><div class="v blue">${money(d.metrics.cash_out)}</div></div>
-      <div class="kpi"><div class="k">${esc(L("overdue_total"))}</div><div class="v red">${money(d.metrics.overdue)}</div></div>
+    </div>
+    <div class="kpis" style="grid-template-columns:1fr">
       <div class="kpi"><div class="k">${esc(L("net_collected"))}</div><div class="v">${money(d.metrics.net)}</div></div>
     </div>
     <section id="dash-collection"></section>
@@ -407,85 +557,94 @@ async function renderDashboard() {
       <span class="sub">${esc(L("expiringIn"))} ${d.expiry_days} ${esc(L("days"))}</span></div>
     ${exp || `<div class="empty">${esc(L("none"))}</div>`}
   `;
-  renderDashboardCollection(view.querySelector("#dash-collection"), d.collection || []);
+  const section = view.querySelector("#dash-collection");
+  renderDashboardCollection(section, rows, d, ct);
   view.querySelectorAll("[data-year]").forEach((b) => {
     b.onclick = () => {
       S.cache.dashYear = b.dataset.year === "all" ? "all" : Number(b.dataset.year);
       go("dashboard");
     };
   });
+  view.querySelectorAll("[data-drill]").forEach((b) => {
+    b.onclick = () => {
+      const kind = b.dataset.drill;
+      if (kind === "collected") { openCollectedSheet(d.year || "all"); return; }
+      S.cache.collectionFilter = kind;
+      renderDashboardCollection(section, rows, d, ct);
+      section.scrollIntoView({ behavior: "smooth", block: "start" });
+    };
+  });
   view.querySelectorAll("[data-contract]").forEach((c) => {
     c.onclick = () => contractDetail(Number(c.dataset.contract));
+    c.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); contractDetail(Number(c.dataset.contract)); } };
   });
 }
 
-function renderDashboardCollection(section, rows) {
-  const ar = document.documentElement.lang === "ar";
-  const labels = {
-    title: ar ? "متابعة التحصيل" : "Rent collection",
-    overdue: ar ? "أقساط متأخرة" : "Overdue installments",
-    upcoming: ar ? "خلال ٧ أيام" : "Next 7 days",
-    first: ar ? "سدّد أقدم قسط مفتوح في العقد أولاً" : "Collect the oldest unpaid installment first",
-    after: ar ? "المتبقي بعد الدفعة" : "Remaining after payment",
-    saved: ar ? "تم تسجيل الدفعة" : "Payment recorded",
-  };
+function renderDashboardCollection(section, rows, dash, ct) {
   const groups = { overdue: rows.filter((row) => row.overdue), upcoming: rows.filter((row) => !row.overdue) };
-  const active = S.cache.collectionFilter || (groups.overdue.length ? "overdue" : "upcoming");
+  if (!S.cache.collectionFilter || !groups[S.cache.collectionFilter]) {
+    S.cache.collectionFilter = groups.overdue.length ? "overdue" : "upcoming";
+  }
+  const active = S.cache.collectionFilter;
+  const labels = { overdue: L("needs_followup"), upcoming: L("due_within_7") };
+  const list = groups[active];
   section.innerHTML = `
-    <div class="section-title"><h2>${esc(labels.title)}</h2></div>
-    <div class="chips">
+    <div class="section-title"><h2>${esc(L("needs_followup"))}</h2>
+      <span class="sub">${esc(dash.year ? String(dash.year) : L("all_years"))} · ${esc(L("today"))}: ${esc(fmtDate(dash.today || S.boot.today))}</span></div>
+    <div class="chips" role="tablist">
       ${Object.entries(groups).map(([key, items]) => `
-        <button class="chip ${key === active ? "active" : ""}" data-collection="${key}"
-          aria-pressed="${key === active}">${esc(labels[key])} · ${money(items.reduce((sum, row) => sum + row.remaining, 0))}</button>
+        <button type="button" role="tab" class="chip ${key === active ? "active" : ""}" data-collection="${key}"
+          aria-selected="${key === active}">${esc(labels[key])} · ${items.length} · ${money(items.reduce((sum, row) => sum + Number(row.remaining || 0), 0))}</button>
       `).join("")}
     </div>
-    <div style="max-height:22rem;overflow:auto">
-      ${groups[active].map((row, index) => `
-        <div class="card">
+    ${active === "overdue" && ct && ct.has_opening ? `<div class="note">${esc(L("opening_balance_included"))} · ${money(ct.opening_total)}</div>` : ""}
+    <div id="followup-list">
+      ${list.map((row, index) => `
+        <div class="card followup ${row.overdue ? "" : "upcoming"}" data-row="${index}">
           <div class="rowline"><span class="t">${esc(row.party)}</span>
-            <span class="badge ${row.overdue ? "red" : "amber"}">${money(row.remaining)}</span></div>
-          <div class="rowline"><span class="s">${esc(row.unit)} · ${esc(row.contract_no)}</span>
-            <span class="s">${esc(fmtDate(row.due_date))}</span></div>
-          <div class="actions">
-            ${row.can_collect
-              ? `<button class="btn small primary" data-collect="${index}">${esc(L("addPayment"))}</button>`
-              : `<span class="s">${esc(labels.first)}</span>`}
+            <span class="badge ${row.overdue ? "red" : "gold"}">${money(row.remaining)}</span></div>
+          <div class="meta">
+            <span>${esc(L("property"))}/${esc(L("unit"))}: <b>${esc(row.unit || "—")}</b></span>
+            <span>${esc(L("contract"))}: <b>${esc(row.contract_no || "—")}</b></span>
+            <span>${esc(L("due_date"))}: <b>${esc(row.kind === "opening" ? "—" : fmtDate(row.due_date))}</b></span>
+            <span>${row.kind === "opening" ? esc(L("opening_balance_due")) : (row.overdue && row.days_late > 0 ? `${row.days_late} ${esc(L("days"))}` : esc(L("due_today")))}</span>
           </div>
-        </div>`).join("") || `<div class="empty">${esc(L("none"))}</div>`}
+          ${row.overdue && row.overdue !== undefined && row.remaining !== row.amount ? `<div class="s" style="font-size:12px;color:var(--muted);margin-top:4px">${esc(L("paid"))}: ${money(row.paid)} / ${money(row.amount)}</div>` : ""}
+          <div class="actions">
+            <button type="button" class="btn small primary" data-act="pay" ${(!row.can_collect && row.kind !== "opening") ? "disabled" : ""}>${esc(L("record_payment"))}</button>
+            <button type="button" class="btn small ghost" data-act="${row.wa ? "wa" : "wa-none"}">${esc(L("remind_whatsapp"))}</button>
+            ${row.tenant_id ? `<button type="button" class="btn small ghost" data-act="account">${esc(L("tenant_account"))}</button>` : ""}
+          </div>
+          ${(!row.can_collect && row.kind !== "opening") ? `<div class="s" style="margin-top:6px;font-size:12px;color:var(--muted)">${esc(L("collect_oldest_first"))}</div>` : ""}
+          ${row.kind === "opening" ? `<div class="s" style="margin-top:6px;font-size:12px;color:var(--muted)">${esc(L("opening_balance_included"))}</div>` : ""}
+        </div>`).join("") || `<div class="empty">${esc(L("no_dues"))}</div>`}
     </div>`;
   section.querySelectorAll("[data-collection]").forEach((button) => {
     button.onclick = () => {
       S.cache.collectionFilter = button.dataset.collection;
-      renderDashboardCollection(section, rows);
-      section.querySelector('[aria-pressed="true"]').focus();
+      renderDashboardCollection(section, rows, dash, ct);
+      const again = section.querySelector('[aria-selected="true"]');
+      if (again) again.focus();
     };
   });
-  section.querySelectorAll("[data-collect]").forEach((button) => {
-    button.onclick = () => {
-      const row = groups[active][Number(button.dataset.collect)];
-      formSheet({
-        title: L("addPayment") + " · " + row.contract_no,
-        sub: [row.party, row.unit, fmtDate(row.due_date), money(row.remaining)].join(" · "),
-        kind: "payment",
-        locked: ["contract_id", "due_date"],
-        initial: { contract_id: row.contract_id, due_date: row.due_date, amount: row.remaining,
-                   installment_seq: row.seq, expected_remaining: row.remaining },
-        preview: (value) => {
-          const arabic = "٠١٢٣٤٥٦٧٨٩";
-          const eastern = "۰۱۲۳۴۵۶۷۸۹";
-          const amount = Number(value.replace(/[٠-٩۰-۹]/g, (digit) => Math.max(arabic.indexOf(digit), eastern.indexOf(digit)))
-            .replace(/[٬,]/g, "").replace("٫", "."));
-          const cents = Math.round(amount * 100);
-          const remaining = Math.round(row.remaining * 100) - cents;
-          return labels.after + " · " + (cents > 0 && remaining >= 0 ? money(remaining / 100) : "—");
-        },
-        onSave: async (data) => {
-          await api("/api/payments", { method: "POST", body: data });
-          toast(labels.saved);
-          await go("dashboard");
-        },
-      });
-    };
+  section.querySelectorAll("[data-row]").forEach((cardEl) => {
+    const row = list[Number(cardEl.dataset.row)];
+    cardEl.querySelectorAll("[data-act]").forEach((button) => {
+      button.onclick = () => {
+        const act = button.dataset.act;
+        if (act === "pay") {
+          if (!row.can_collect && row.kind !== "opening") { toast(L("collect_oldest_first"), true); return; }
+          paymentForm(row, { onDone: async () => { await go("dashboard"); } });
+        } else if (act === "wa") {
+          remindWhatsApp(row);
+        } else if (act === "wa-none") {
+          toast(L("no_wa_number"), true);
+        } else if (act === "account" && row.tenant_id) {
+          S.cache.acctYear = undefined;
+          location.hash = `#/tenant/${row.tenant_id}`;
+        }
+      };
+    });
   });
 }
 
@@ -494,6 +653,175 @@ function lblDash(kind) {
   if (kind === "cash_in") return lang === "ar" ? "الإيجارات المحصّلة" : "Rent collected";
   if (kind === "cash_out") return lang === "ar" ? "مدفوعات المصروفات" : "Expenses paid";
   return lang === "ar" ? "الملخص المالي" : "Financial summary";
+}
+
+async function renderTenantAccount(id) {
+  setTitle(L("tenant_account"));
+  const year = S.cache.acctYear || "";
+  const a = await api(`/api/tenants/${id}${year ? `?year=${year}` : ""}`);
+  const view = $("#view");
+  const b = a.balance;
+  const years = [`<button type="button" class="chip ${!a.year ? "active" : ""}" data-acct-year="all">${esc(L("all_years"))}</button>`]
+    .concat((S.boot.years || []).map((y) => `<button type="button" class="chip ${y.year === a.year ? "active" : ""}" data-acct-year="${y.year}">${y.year}</button>`));
+  const firstCollectable = a.installments.find((r) => r.can_collect && !r.expense && r.status !== "paid");
+  const openingBal = a.year ? Number(b.carried || 0) : Number(a.opening_balance || 0);
+  const events = [];
+  if (Math.abs(openingBal) > 0.005) {
+    events.push({ date: "", order: 0, type: "opening", html: `
+      <li class="tl-item due">
+        <div class="tl-ico">${esc(L("opening").slice(0, 1))}</div>
+        <div class="tl-body">
+          <div class="tl-top"><span class="tl-title">${esc(L("opening_balance_label"))}</span>
+            <span class="tl-amt">${money(openingBal)}</span></div>
+          <div class="tl-sub">${esc(a.year ? L("period") + ": " + a.period : L("opening_balance_label"))}</div>
+          ${Number(a.opening_overdue) > 0.005 ? `<div class="tl-actions">
+            <span class="badge red">${esc(L("opening_balance_due"))} · ${money(a.opening_overdue)}</span>
+            ${a.carrier_contract_id && !a.year ? `<button type="button" class="btn small primary" data-open-pay>${esc(L("record_payment"))}</button>` : ""}
+          </div>` : ""}
+        </div>
+      </li>` });
+  }
+  const hzDate = new Date(`${S.boot.today || new Date().toISOString().slice(0, 10)}T00:00:00`);
+  hzDate.setDate(hzDate.getDate() + 7);
+  const horizon = [hzDate.getFullYear(), String(hzDate.getMonth() + 1).padStart(2, "0"), String(hzDate.getDate()).padStart(2, "0")].join("-");
+  a.installments.forEach((r) => {
+    if (r.expense) return;
+    const badge = r.status === "paid"
+      ? `<span class="badge green">${esc(L("paid"))}</span>`
+      : r.overdue ? `<span class="badge red">${esc(L("overdue"))}</span>`
+      : r.paid > 0.005 ? `<span class="badge amber">${esc(L("inst_partial"))} · ${esc(L("paid"))} ${money(r.paid)}</span>`
+      : (r.due_date || "") <= horizon ? `<span class="badge gold">${esc(L("due_within_7"))}</span>`
+      : `<span class="badge gray">${esc(L("inst_upcoming"))}</span>`;
+    let action = "";
+    if (r.status !== "paid") {
+      if (r.can_collect) action = `<button type="button" class="btn small primary" data-inst-pay="${r.contract_id}:${r.seq}">${esc(L("record_payment"))}</button>`;
+      else action = `<span class="s" style="font-size:12px;color:var(--muted)">${esc(L("collect_oldest_first"))}</span>`;
+    }
+    events.push({ date: r.due_date || "", order: 1, type: r.overdue ? "overdue" : "due", html: `
+      <li class="tl-item ${r.overdue ? "overdue" : "due"}">
+        <div class="tl-ico">${esc(L("invoice_installment").slice(0, 1))}</div>
+        <div class="tl-body">
+          <div class="tl-top"><span class="tl-title">${esc(L("invoice_installment"))} ${r.seq} · ${esc(r.contract_no)}</span>
+            <span class="tl-amt">${money(r.remaining > 0.005 ? r.remaining : r.amount)}</span></div>
+          <div class="tl-sub">${esc(fmtDate(r.due_date))} · ${esc(r.unit || "—")} · ${esc(L("paid"))} ${money(r.paid)} / ${money(r.amount)} ${badge}</div>
+          ${action ? `<div class="tl-actions">${action}</div>` : ""}
+        </div>
+      </li>` });
+  });
+  a.payments.forEach((p) => {
+    events.push({ date: p.pay_date || "", order: 2 + (p.id || 0) / 1e9, type: "pay", html: `
+      <li class="tl-item pay ${p.voided ? "voided" : ""}">
+        <div class="tl-ico">${esc(L("payment_receipt").slice(0, 1))}</div>
+        <div class="tl-body">
+          <div class="tl-top"><span class="tl-title">${esc(L("payment_receipt"))}${p.receipt_no ? " · " + esc(p.receipt_no) : ""} · ${esc(p.contract_no)}</span>
+            <span class="tl-amt" style="color:var(--green)">${money(p.amount)}</span></div>
+          <div class="tl-sub">${esc(fmtDate(p.pay_date))} · ${esc(p.unit || "—")} · ${esc(p.method_label || p.method || "")}
+            ${p.voided ? ` · <span class="badge red">${esc(L("voided_label"))}</span> ${esc(p.void_reason || "")}` : ""}</div>
+          ${p.voided ? "" : `<div class="tl-actions"><button type="button" class="btn small ghost" data-void-pay="${p.id}">${esc(L("void"))}</button></div>`}
+        </div>
+      </li>` });
+  });
+  events.sort((x, y) => String(x.date || "").localeCompare(String(y.date || "")) || (x.order - y.order));
+  const contractsHtml = a.contracts.map((c) => `
+    <div class="card tap" data-contract="${c.id}" tabindex="0" role="button">
+      <div class="rowline"><span class="t">${esc(c.contract_no)}
+        <span class="badge ${c.expense ? "gray" : c.status === "نشط" || c.status === "مجدد" ? "green" : c.status === "منتهي" ? "gray" : "amber"}">${esc(c.type_label)}</span></span>
+        <span class="badge ${c.overdue > 0.005 ? "red" : c.status === "نشط" || c.status === "مجدد" ? "green" : "gray"}">${esc(c.status_label)}</span></div>
+      <div class="rowline" style="margin-top:3px"><span class="s">${esc(c.unit || "—")} · ${esc(fmtDate(c.start_date))} → ${esc(fmtDate(c.end_date))}</span></div>
+      <div class="detail-grid" style="margin-bottom:0">
+        <div class="d"><div class="k">${esc(L("total_after_vat"))}</div><div class="v" style="direction:ltr">${money(c.total)}</div></div>
+        <div class="d"><div class="k">${esc(L("paid"))}</div><div class="v" style="direction:ltr;color:var(--green)">${money(c.paid)}</div></div>
+        <div class="d"><div class="k">${esc(L("remaining"))}</div><div class="v" style="direction:ltr;color:var(--amber)">${money(c.remaining)}</div></div>
+        <div class="d"><div class="k">${esc(L("overdue"))}</div><div class="v" style="direction:ltr;color:var(--red)">${money(c.overdue)}</div></div>
+        ${Number(c.carried) > 0.005 ? `<div class="d"><div class="k">${esc(L("opening_balance_included"))}</div><div class="v" style="direction:ltr">${money(c.carried)}</div></div>` : ""}
+        ${c.expense ? `<div class="d"><div class="k">${esc(L("type"))}</div><div class="v">${esc(L("expense_contract_label"))}</div></div>` : ""}
+      </div>
+    </div>`).join("");
+  view.innerHTML = `
+    <div class="back-row">
+      <button type="button" class="btn small ghost" id="acct-back">‹ ${esc(L("back"))}</button>
+      <span class="s muted" style="font-size:12.5px">${esc(L("period"))}: ${esc(a.period || L("all_years"))}</span>
+    </div>
+    <div class="account-head">
+      <div class="name">${esc(a.name)}</div>
+      <div class="sub">${esc([a.phone, L("tenant_account")].filter(Boolean).join(" · "))}</div>
+      <div class="bal"><div class="k">${esc(L("account_current_balance"))}</div>
+        <div class="v">${money(b.remaining)}</div></div>
+      <div class="chips">${years.join("")}</div>
+      <div class="detail-grid">
+        <div class="d"><div class="k">${esc(L("total_after_vat"))}</div><div class="v" style="direction:ltr">${money(b.total)}</div></div>
+        <div class="d"><div class="k">${esc(L("paid"))}</div><div class="v" style="direction:ltr">${money(b.paid)}</div></div>
+        <div class="d"><div class="k">${esc(L("overdue"))}</div><div class="v" style="direction:ltr">${money(b.overdue)}</div></div>
+        <div class="d"><div class="k">${esc(L("credit"))}</div><div class="v" style="direction:ltr">${money(b.credit)}</div></div>
+        ${a.has_opening ? `<div class="d"><div class="k">${esc(L("opening_balance_label"))}</div><div class="v" style="direction:ltr">${money(a.opening_balance)}</div></div>` : ""}
+        ${Number(b.carried) > 0.005 ? `<div class="d"><div class="k">${esc(L("carried_opening"))}</div><div class="v" style="direction:ltr">${money(b.carried)}</div></div>` : ""}
+      </div>
+    </div>
+    <div class="card">
+      <div class="actions" style="margin-top:0">
+        <button type="button" class="btn primary" id="acct-pay" ${firstCollectable ? "" : "disabled"}>+ ${esc(L("record_payment"))}</button>
+        <button type="button" class="btn ghost" id="acct-pdf">${esc(L("statement"))} PDF</button>
+        <button type="button" class="btn ghost" id="acct-wa">${esc(L("remind_whatsapp"))}</button>
+      </div>
+      ${firstCollectable ? "" : `<div class="s" style="margin-top:6px;font-size:12px;color:var(--muted)">${esc(L("no_collectable"))}</div>`}
+      ${a.wa_usable ? "" : `<div class="s" style="margin-top:6px;font-size:12px;color:var(--muted)">${esc(L("no_wa_number"))}</div>`}
+    </div>
+    <div class="section-title"><h2>${esc(L("contracts"))}</h2></div>
+    ${contractsHtml || `<div class="empty">${esc(L("no_data"))}</div>`}
+    <div class="section-title"><h2>${esc(L("timeline"))}</h2></div>
+    <div class="card">
+      <ul class="tl">${events.map((e) => e.html).join("")}</ul>
+      ${events.length ? "" : `<div class="empty">${esc(L("no_data"))}</div>`}
+    </div>`;
+  view.querySelector("#acct-back").onclick = () => { location.hash = "#/tenants"; };
+  view.querySelectorAll("[data-acct-year]").forEach((btn) => {
+    btn.onclick = () => {
+      S.cache.acctYear = btn.dataset.acctYear === "all" ? "" : Number(btn.dataset.acctYear);
+      go(`tenant/${id}`);
+    };
+  });
+  view.querySelectorAll("[data-contract]").forEach((c) => {
+    c.onclick = () => contractDetail(Number(c.dataset.contract));
+    c.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); contractDetail(Number(c.dataset.contract)); } };
+  });
+  const reload = async () => { await go(`tenant/${id}`); };
+  const payBtn = view.querySelector("#acct-pay");
+  if (firstCollectable) payBtn.onclick = () => paymentForm({ ...firstCollectable, party: a.name, kind: "installment" }, { onDone: reload });
+  const openBtn = view.querySelector("[data-open-pay]");
+  if (openBtn) {
+    openBtn.onclick = () => {
+      const c = a.contracts.find((x) => x.id === a.carrier_contract_id);
+      paymentForm({ kind: "opening", contract_id: a.carrier_contract_id, contract_no: c ? c.contract_no : "",
+        party: a.name, unit: c ? c.unit : "", remaining: a.opening_overdue }, { onDone: reload });
+    };
+  }
+  view.querySelectorAll("[data-inst-pay]").forEach((btn) => {
+    btn.onclick = () => {
+      const [cid, seq] = btn.dataset.instPay.split(":").map(Number);
+      const row = a.installments.find((r) => r.contract_id === cid && r.seq === seq);
+      if (row) paymentForm({ ...row, party: a.name, kind: "installment" }, { onDone: reload });
+    };
+  });
+  view.querySelectorAll("[data-void-pay]").forEach((btn) => {
+    btn.onclick = async () => {
+      const reason = await promptSheet(L("void"), L("voidReason"));
+      if (!reason) return;
+      try { await api(`/api/payments/${btn.dataset.voidPay}/void`, { method: "POST", body: { reason } }); toast(L("save")); await reload(); }
+      catch (err) { toast(err.message, true); }
+    };
+  });
+  view.querySelector("#acct-pdf").onclick = () => {
+    const q = new URLSearchParams({ kind: "tenant-statement", id: String(id) });
+    if (a.year) q.set("year", String(a.year));
+    download(`/api/export/pdf?${q}`);
+    toast(L("exported"));
+  };
+  view.querySelector("#acct-wa").onclick = () => {
+    if (!a.wa_usable) { toast(L("no_wa_number"), true); return; }
+    const openRow = a.installments.find((r) => r.status !== "paid" && !r.expense && r.wa_text);
+    const text = a.opening_wa_text || (openRow && openRow.wa_text) || "";
+    openReminderSheet({ number: a.wa, text, name: a.name });
+  };
 }
 
 async function renderProperties() {
@@ -629,6 +957,7 @@ async function renderTenants() {
           <span class="s">${t.contracts} ${esc(L("contracts"))}</span></div>
         ${Number(t.opening_balance) ? `<div class="rowline" style="margin-top:3px"><span class="s">${esc(L("opening"))}</span><span class="s">${money(t.opening_balance)}</span></div>` : ""}
         <div class="actions">
+          <button type="button" class="btn small primary" data-act="account" data-id="${t.id}">${esc(L("tenant_account"))}</button>
           ${t.phone ? `<a class="btn small ghost" href="tel:${esc(t.phone)}">${esc(L("call"))}</a>
           <a class="btn small ghost" href="https://wa.me/${esc(String(t.phone).replace(/[^0-9]/g, ""))}">${esc(L("whatsapp"))}</a>` : ""}
           <button class="btn small ghost" data-act="edit" data-id="${t.id}">${esc(L("edit"))}</button>
@@ -640,7 +969,10 @@ async function renderTenants() {
     $("#tenant-list").querySelectorAll("[data-act]").forEach((b) => {
       const t = tenants.find((x) => x.id === Number(b.dataset.id));
       b.onclick = async () => {
-        if (b.dataset.act === "edit") {
+        if (b.dataset.act === "account") {
+          S.cache.acctYear = "";
+          location.hash = `#/tenant/${t.id}`;
+        } else if (b.dataset.act === "edit") {
           formSheet({
             title: L("edit") + " · " + t.name, kind: "tenant", initial: t,
             onSave: async (d) => { await api(`/api/tenants/${t.id}`, { method: "PUT", body: d }); toast(L("save")); go("tenants"); },
@@ -1012,7 +1344,7 @@ async function renderSettings() {
       <label class="lbl">${esc(L("cloudUrl"))}</label><input id="cl-url" dir="ltr" value="${esc(cloud.auto_url || "")}">
       <label class="lbl">${esc(L("cloudKey"))}</label><input id="cl-key" dir="ltr" value="${esc(cloud.key || "")}">
       <label class="lbl">${esc(L("cloudEmail"))}</label><input id="cl-email" dir="ltr" value="${esc(cloud.email || "")}" autocomplete="username">
-      <label class="lbl">${esc(L("cloudPassword"))}</label><input id="cl-pass" type="password" autocomplete="current-password" placeholder="${cloud.has_password ? "••••••••" : ""}">
+      <label class="lbl">${esc(L("cloudPassword"))}</label><input id="cl-pass" type="password" autocomplete="off" placeholder="${cloud.has_password ? "••••••••" : ""}">
       <div class="actions">
         <button class="btn small primary" id="cl-connect">${esc(L("connect"))}</button>
         <button class="btn small ghost" id="cl-sync">${esc(L("syncNow"))}</button>
@@ -1110,8 +1442,8 @@ function passwordSheet(forced) {
   const el = sheet(`
     <h3>${esc(L("changePassword"))}</h3>
     ${forced ? `<div class="sheet-sub">${esc(L("must_change_msg") || "")}</div>` : ""}
-    ${forced ? `<label class="lbl">${esc(L("oldPassword"))}</label><input id="pw-old" type="password">` : `<label class="lbl">${esc(L("oldPassword"))}</label><input id="pw-old" type="password">`}
-    <label class="lbl">${esc(L("newPassword"))}</label><input id="pw-new" type="password">
+    <label class="lbl">${esc(L("oldPassword"))}</label><input id="pw-old" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
+    <label class="lbl">${esc(L("newPassword"))}</label><input id="pw-new" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
     <div class="form-actions">
       <button class="btn primary" id="pw-save">${esc(L("save"))}</button>
       ${forced ? "" : `<button class="btn ghost" data-close>${esc(L("cancel"))}</button>`}
@@ -1233,7 +1565,7 @@ function showApp() {
     $("#view").innerHTML = "";
     return;
   }
-  const page = (location.hash || "#/dashboard").replace("#/", "") || "dashboard";
+  const page = currentRoute();
   go(page);
 }
 
@@ -1288,7 +1620,7 @@ window.__onBack = () => {
   const backdrop = $("#sheet-backdrop");
   if (backdrop && !backdrop.classList.contains("hidden")) { closeSheet(); return "handled"; }
   if (!S.user) return "exit";
-  const page = (location.hash || "#/dashboard").replace("#/", "").split("?")[0] || "dashboard";
+  const page = currentRoute();
   if (page !== "dashboard") { location.hash = "#/dashboard"; return "handled"; }
   showExitSheet();
   return "handled";
@@ -1349,6 +1681,14 @@ $("#login-form").onsubmit = async (e) => {
     busy(false);
   }
 };
+
+document.addEventListener("focusin", (e) => {
+  const t = e.target;
+  if (!t || !/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) return;
+  const reveal = () => { try { t.scrollIntoView({ block: "center", behavior: "smooth" }); } catch (err) { t.scrollIntoView(); } };
+  setTimeout(reveal, 250);
+  setTimeout(reveal, 600);
+});
 
 $("#login-lang").onclick = async () => {
   const next = S.lang === "ar" ? "en" : "ar";

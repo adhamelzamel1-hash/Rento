@@ -17,6 +17,10 @@ import rento_core
 from rento_core import *
 from rento_core import _parse_sort_key
 
+UI_OK = "#15803D"
+UI_WARN = "#B45309"
+UI_DANGER = "#B91C1C"
+
 
 def sync_runtime_settings():
     global CURRENT_LANG, CURRENT_CURRENCY, CURRENT_FONT_SIZE, CURRENT_THEME, TH, VAT_RATE_PCT
@@ -45,16 +49,18 @@ class LoginWindow:
         root.unbind("<F11>")
         root.unbind("<Escape>")
 
-        brand = tk.Frame(root, bg="#123732", width=int(width * 0.42))
+        navy = TH.get("navy", "#0F1E3D"); gold = TH.get("gold", "#C9A227")
+        gold_soft = TH.get("gold_soft", "#E6C766")
+        brand = tk.Frame(root, bg=navy, width=int(width * 0.42))
         brand.pack(side=edge, fill="y")
         brand.pack_propagate(False)
-        title = tk.Frame(brand, bg="#123732")
+        title = tk.Frame(brand, bg=navy)
         title.pack(expand=True, fill="x", padx=28)
-        tk.Label(title, text="RENTO", bg="#123732", fg="#FFFFFF",
+        tk.Label(title, text="RENTO", bg=navy, fg="#FFFFFF",
                  font=("Segoe UI", 36, "bold")).pack(anchor=anchor)
         tk.Label(title, text="إدارة العقارات والإيجارات" if arabic else "Property & rent management",
-                 bg="#123732", fg="#B8D9CB", font=("Segoe UI", 12)).pack(anchor=anchor, pady=(4, 18))
-        tk.Frame(title, bg="#B8D9CB", width=42, height=3).pack(anchor=anchor)
+                 bg=navy, fg=gold_soft, font=("Segoe UI", 12)).pack(anchor=anchor, pady=(4, 18))
+        tk.Frame(title, bg=gold, width=42, height=3).pack(anchor=anchor)
 
         form = tk.Frame(root, bg=TH["panel"], padx=34)
         form.pack(fill="x", expand=True)
@@ -79,8 +85,8 @@ class LoginWindow:
                        bg=TH["panel"], fg=TH["text2"], selectcolor=TH["input"],
                        activebackground=TH["panel"], activeforeground=TH["text"],
                        font=("Segoe UI", 9)).pack(anchor=anchor)
-        tk.Button(form, text=t("login"), command=self.login, bg=TH["accent"], fg="white",
-                  activebackground=TH["accent_hover"], activeforeground="white", bd=0,
+        tk.Button(form, text=t("login"), command=self.login, bg=navy, fg="white",
+                  activebackground=TH.get("navy_soft", "#1B2F5B"), activeforeground="white", bd=0,
                   font=("Segoe UI", 11, "bold"), pady=10, cursor="hand2"
                   ).pack(fill="x", pady=(14, 0))
         self.u.bind("<Return>", lambda event: self.p.focus_set())
@@ -182,12 +188,15 @@ class RPMSApp:
         edge = "right" if arabic else "left"
         opposite = "left" if arabic else "right"
         root.minsize(min(880, root.winfo_screenwidth() - 48), 550)
-        top = tk.Frame(root, bg="#123732", padx=24, pady=10)
+        navy = TH.get("navy", "#0F1E3D"); navy_soft = TH.get("navy_soft", "#1B2F5B")
+        gold = TH.get("gold", "#C9A227"); gold_soft = TH.get("gold_soft", "#E6C766")
+        top = tk.Frame(root, bg=navy, padx=24, pady=10)
         top.pack(fill="x")
-        tk.Label(top, text="RENTO", fg="white", bg="#123732",
+        tk.Label(top, text="RENTO", fg="#FFFFFF", bg=navy,
                  font=("Segoe UI", 18, "bold")).pack(side=edge)
-        account = tk.Menubutton(top, text=f"{user['full_name']}  ▾", bg="#204942", fg="white",
-                                activebackground="#2B584F", activeforeground="white",
+        tk.Frame(top, bg=gold, width=4, height=22).pack(side=edge, padx=(0, 10))
+        account = tk.Menubutton(top, text=f"{user['full_name']}  ▾", bg=navy_soft, fg="white",
+                                activebackground=blend_color(navy_soft, "#FFFFFF", 0.14), activeforeground="white",
                                 bd=0, padx=12, pady=6, font=("Segoe UI", 10))
         account.pack(side=opposite)
         account_menu = tk.Menu(account, tearoff=0)
@@ -195,12 +204,13 @@ class RPMSApp:
         account_menu.add_command(label=t("exit_app"), command=self.exit_app)
         account.configure(menu=account_menu)
         self.btn_fullscreen = tk.Button(top, command=self.toggle_fullscreen, bd=0,
-                                        fg=TH["text"], padx=10, pady=5, font=("Segoe UI", 9))
+                                        bg=navy_soft, fg="#FFFFFF", activebackground=gold, activeforeground=navy,
+                                        padx=10, pady=5, font=("Segoe UI", 9))
         self.btn_fullscreen.pack(side=opposite, padx=8)
         self._update_fullscreen_btn()
         root.bind("<F11>", self.toggle_fullscreen)
         root.bind("<Escape>", self._leave_fullscreen)
-        self.clock_date_lbl = tk.Label(top, bg="#123732", fg="#D0E5DC", font=("Segoe UI", 9))
+        self.clock_date_lbl = tk.Label(top, bg=navy, fg=gold_soft, font=("Segoe UI", 9))
         self.clock_date_lbl.pack(side=opposite, padx=8)
 
         groups = [
@@ -276,17 +286,18 @@ class RPMSApp:
     def set_active_page(self, key):
         self.current_page = key
         current_group = self.nav_pages.get(key)
+        navy = TH.get("navy", "#0F1E3D"); gold = TH.get("gold", "#C9A227")
         for group, (tab, section) in self.nav_groups.items():
             active = group == current_group
-            tab.configure(bg=TH["accent"] if active else TH["panel"],
+            tab.configure(bg=navy if active else TH["panel"],
                           fg="white" if active else TH["text"])
             if active:
                 section.pack(fill="x")
             else:
                 section.pack_forget()
         for page, button in self.menu_buttons.items():
-            button.configure(bg=TH["card"] if page == key else TH["btn2"],
-                             fg=TH["text"] if page == key else TH["muted"])
+            button.configure(bg=gold if page == key else TH["btn2"],
+                             fg=navy if page == key else TH["muted"])
 
     def _update_cloud_pill(self):
         try:
@@ -320,22 +331,27 @@ class RPMSApp:
 
     def _update_fullscreen_btn(self):
         try:
+            navy = TH.get("navy", "#0F1E3D"); navy_soft = TH.get("navy_soft", "#1B2F5B")
+            gold = TH.get("gold", "#C9A227")
             if self.fullscreen:
-                self.btn_fullscreen.config(text=t("windowed"), bg=TH["accent"], fg="white")
+                self.btn_fullscreen.config(text=t("windowed"), bg=gold, fg=navy)
             else:
-                self.btn_fullscreen.config(text=t("fullscreen"), bg=TH["btn2"], fg=TH["text"])
+                self.btn_fullscreen.config(text=t("fullscreen"), bg=navy_soft, fg="#FFFFFF")
         except tk.TclError:
             pass
 
     def _fs_hover(self, event=None):
         try:
-            self.btn_fullscreen.config(bg=TH["accent_hover"] if self.fullscreen else TH["btn2_hover"])
+            navy = TH.get("navy", "#0F1E3D")
+            navy_soft = TH.get("navy_soft", "#1B2F5B"); gold = TH.get("gold", "#C9A227")
+            self.btn_fullscreen.config(bg=gold if self.fullscreen else blend_color(navy_soft, "#FFFFFF", 0.14),
+                                       fg=navy if self.fullscreen else "#FFFFFF")
         except tk.TclError:
             pass
 
     def _fs_leave(self, event=None):
         try:
-            self.btn_fullscreen.config(bg=TH["accent"] if self.fullscreen else TH["btn2"])
+            self._update_fullscreen_btn()
         except tk.TclError:
             pass
 
@@ -867,102 +883,636 @@ class RPMSApp:
             LoginWindow(self.root)
 
     # ---------- لوحة التحكم ----------
+    def open_collected(self, year):
+        cp = collection_payments(year)
+        arabic = CURRENT_LANG == "ar"
+        side = "right" if arabic else "left"
+        opposite = "left" if arabic else "right"
+        win = tk.Toplevel(self.root)
+        win.title(f"{t('rent_collected')} · {cp['period']}")
+        win.configure(bg=TH["bg"]); win.transient(self.root)
+        center_window(win, min(980, win.winfo_screenwidth() - 100), min(620, win.winfo_screenheight() - 140))
+        win.minsize(560, 380)
+        top = tk.Frame(win, bg=TH["bg"], padx=16, pady=12); top.pack(fill="x")
+        tk.Label(top, text=t("rent_collected"), bg=TH["bg"], fg=TH["text"],
+                 font=("Segoe UI", get_font_size(15), "bold")).pack(side=side)
+        tk.Label(top, text=f"  📅 {cp['period']}", bg=TH["bg"], fg=TH["muted"],
+                 font=("Segoe UI", get_font_size(10))).pack(side=side)
+        tk.Label(top, text=f"{fmt_money(cp['total'])} · {len(cp['rows'])}", bg=TH["bg"],
+                 fg=TH.get("navy", "#0F1E3D"), font=("Segoe UI", get_font_size(12), "bold")).pack(side=opposite)
+        if not cp["rows"]:
+            tk.Label(win, text=t("no_payments_period"), bg=TH["bg"], fg=TH["muted"],
+                     font=("Segoe UI", get_font_size(10))).pack(pady=24)
+        wrap = tk.Frame(win, bg=TH["card"], highlightbackground=TH["card_border"], highlightthickness=1)
+        wrap.pack(fill="both", expand=True, padx=16, pady=(0, 8))
+        cols = ("pay_date", "contract", "party", "unit", "amount", "method", "receipt")
+        heads = {"pay_date": t("date"), "contract": t("contract"), "party": t("party"), "unit": t("unit"),
+                 "amount": t("amount"), "method": t("method"), "receipt": t("receipt_no")}
+        widths = {"pay_date": 95, "contract": 100, "party": 170, "unit": 160, "amount": 105, "method": 100, "receipt": 95}
+        tree = ttk.Treeview(wrap, columns=cols, show="headings", selectmode="browse",
+                            displaycolumns=cols[::-1] if arabic else cols)
+        for c in cols:
+            tree.heading(c, text=heads[c])
+            tree.column(c, width=widths[c], anchor="e" if c == "amount" else "center")
+        tree.tag_configure("oddrow", background=TH["card"])
+        tree.tag_configure("evenrow", background=blend_color(TH["accent"], TH["card"], 0.035))
+        for i, r in enumerate(cp["rows"]):
+            tree.insert("", "end", tags=("evenrow" if i % 2 else "oddrow",),
+                        values=(r["pay_date"], r["contract_no"], r["party"], r["unit"] or "—",
+                                fmt_money(r["amount"]), r["method_label"], r["receipt_no"] or "—"))
+        self.enable_tree_sorting(tree)
+        self.table_shell(wrap, tree)
+        tk.Label(win, text=("لا تشمل الدفعات الملغاة وعقود المصروفات" if arabic
+                            else "Excludes voided payments and expense contracts"),
+                 bg=TH["bg"], fg=TH["muted"], font=("Segoe UI", get_font_size(9))).pack(pady=(0, 8))
+        win.bind("<Escape>", lambda e: win.destroy())
+        self._collected_win = win
+        return win
+
+    def remind_whatsapp(self, row, wa_text=None):
+        arabic = CURRENT_LANG == "ar"
+        side = "right" if arabic else "left"
+        far = "left" if arabic else "right"
+        anchor = "e" if arabic else "w"
+        number = (row.get("wa") or "").strip()
+        if not wa_usable(number):
+            messagebox.showinfo(t("wa_reminder_title"), t("no_wa_number"), parent=self.root)
+            return None
+        text = wa_text or row.get("wa_text") or reminder_message(row)
+        win = tk.Toplevel(self.root)
+        win.title(f"{t('wa_reminder_title')} · {row.get('party') or ''}")
+        win.configure(bg=TH["panel"]); win.transient(self.root); win.grab_set()
+        center_window(win, min(640, win.winfo_screenwidth() - 100), min(540, win.winfo_screenheight() - 140))
+        win.minsize(420, 380)
+        head = tk.Frame(win, bg=TH["panel"], padx=18, pady=12); head.pack(fill="x")
+        tk.Label(head, text=row.get("party") or "—", bg=TH["panel"], fg=TH["text"],
+                 font=("Segoe UI", get_font_size(14), "bold")).pack(anchor=anchor)
+        meta = " · ".join(x for x in (row.get("contract_no"), row.get("unit") or "—") if x)
+        tk.Label(head, text=meta, bg=TH["panel"], fg=TH["muted"],
+                 font=("Segoe UI", get_font_size(10))).pack(anchor=anchor)
+        info = tk.Frame(win, bg=TH["panel"], padx=18); info.pack(fill="x")
+        tk.Label(info, text=f"{t('remaining')}: {fmt_money(D(row.get('remaining') or 0))}   ·   "
+                            f"{t('due_date')}: {row.get('due_date') or '—'}",
+                 bg=TH["panel"], fg=TH["text"], font=("Segoe UI", get_font_size(10), "bold")).pack(anchor=anchor)
+        tk.Label(info, text=f"{t('phone')}: {wa_display(number)}", bg=TH["panel"], fg=TH["muted"],
+                 font=("Segoe UI", get_font_size(10))).pack(anchor=anchor, pady=(2, 0))
+        tk.Label(win, text=t("wa_reminder_hint"), bg=TH["panel"], fg=TH["muted"], wraplength=560,
+                 justify=("right" if arabic else "left"), font=("Segoe UI", get_font_size(9))).pack(anchor=anchor, padx=18, pady=(8, 4))
+        txt = tk.Text(win, height=8, wrap="word", font=("Segoe UI", get_font_size(10)),
+                      bg=TH["input"], fg=TH["text"], insertbackground=TH["text"], bd=0,
+                      highlightthickness=1, highlightbackground=TH.get("input_border", "#2E3F5B"),
+                      padx=8, pady=6)
+        if arabic:
+            txt.tag_configure("rtl", justify="right")
+        txt.insert("1.0", text)
+        if arabic:
+            txt.tag_add("rtl", "1.0", "end")
+        txt.pack(fill="both", expand=True, padx=18, pady=(0, 8))
+        foot = tk.Frame(win, bg=TH["panel"]); foot.pack(fill="x", padx=18, pady=(0, 14))
+        def open_wa():
+            body = txt.get("1.0", "end").strip()
+            if not body:
+                messagebox.showwarning(t("wa_reminder_title"), t("message_required"), parent=win); return
+            url = whatsapp_url(number, body)
+            try:
+                opened = webbrowser.open(url, new=2)
+            except Exception:
+                log.exception("Opening WhatsApp failed for %s", number)
+                opened = False
+            if not opened:
+                messagebox.showerror(t("wa_reminder_title"), t("whatsapp_missing"), parent=win); return
+            win.destroy()
+        tk.Button(foot, text=t("open_whatsapp"), command=open_wa, bg=TH.get("navy", "#0F1E3D"), fg="white",
+                  activebackground=TH.get("navy_soft", "#1B2F5B"), activeforeground="white", bd=0,
+                  padx=20, pady=7, font=("Segoe UI", get_font_size(10), "bold"), cursor="hand2").pack(side=side)
+        tk.Button(foot, text=t("cancel"), command=win.destroy, bg=TH["btn2"], fg=TH["text"], bd=0,
+                  padx=18, pady=7, font=("Segoe UI", get_font_size(10)), cursor="hand2").pack(side=far, padx=6)
+        win.bind("<Escape>", lambda e: win.destroy())
+        self._reminder_win = win
+        return win
+
+    def _payment_form_fields(self):
+        return [field for field in self.payment_fields([])[1:] if field["key"] not in ("contract_id", "due_date")]
+
+    def collect_dashboard_payment(self, row, after=None):
+        balance = D(row["remaining"])
+        fields = self._payment_form_fields()
+        due_text = row.get("due_date") or "—"
+
+        def preview(data):
+            try: amount = D(collection_payment_amount(data["amount"]))
+            except Exception: amount = D0
+            valid = D0 < amount <= balance
+            return [
+                (t("due_date"), due_text, TH["text"]),
+                (t("remaining"), fmt_money(balance), TH["text"]),
+                (t("remaining_after"), fmt_money(balance - amount) if valid else "—",
+                 TH.get("navy", TH["accent"]) if valid else UI_DANGER),
+            ]
+
+        def save(data):
+            data.update(contract_id=row["contract_id"], due_date=row["due_date"] or "")
+            save_payment_record(data, self.user["id"], installment_seq=row["seq"],
+                                expected_remaining=balance)
+            self.root.after_idle(after or self.dashboard)
+
+        title = t("record_payment")
+        self.open_form(f"{title} · {row['party']} · {row['contract_no']}", fields,
+                       {"amount": str(balance), "method": "نقدي", "pay_date": today_s()},
+                       save, summary_fn=preview)
+
+    def collect_opening_payment(self, acc, after=None):
+        balance = D(acc["opening_overdue"])
+        contract_id = acc.get("carrier_contract_id")
+        fields = self._payment_form_fields()
+
+        def preview(data):
+            try: amount = D(collection_payment_amount(data["amount"]))
+            except Exception: amount = D0
+            valid = D0 < amount <= balance
+            return [
+                (t("opening_balance_due"), fmt_money(balance), TH["text"]),
+                (t("remaining_after"), fmt_money(balance - amount) if valid else "—",
+                 TH.get("navy", TH["accent"]) if valid else UI_DANGER),
+            ]
+
+        def save(data):
+            data.update(contract_id=contract_id, due_date="")
+            save_payment_record(data, self.user["id"])
+            self.root.after_idle(after or self.dashboard)
+
+        title = t("record_payment")
+        self.open_form(f"{title} · {acc['name']}", fields,
+                       {"amount": str(balance), "method": "نقدي", "pay_date": today_s()},
+                       save, summary_fn=preview)
+
+    def tenant_account(self, tenant_id, year=None):
+        self.set_active_page("tenants")
+        self.clear()
+        arabic = CURRENT_LANG == "ar"
+        side = "right" if arabic else "left"
+        opposite = "left" if arabic else "right"
+        anc = "e" if arabic else "w"
+        navy = TH.get("navy", "#0F1E3D"); navy_soft = TH.get("navy_soft", "#1B2F5B")
+        gold = TH.get("gold", "#C9A227"); gold_soft = TH.get("gold_soft", "#E6C766")
+        years = fiscal_years_list()
+        year_opts = [(t("all_years"), None)] + [(str(r["year"]), r["year"]) for r in years]
+        valid_years = {value for _, value in year_opts}
+        if year is None:
+            if getattr(self, "_acct_tenant", None) == tenant_id and hasattr(self, "_acct_year"):
+                year = self._acct_year
+            else:
+                year = get_active_year()
+        if year not in valid_years:
+            year = None
+        self._acct_tenant = tenant_id
+        self._acct_year = year
+        acc = rento_core.tenant_account(tenant_id, year)
+        bal = acc["balance"]
+        page = self.scroll_page()
+
+        head = tk.Frame(page, bg=TH["bg"]); head.pack(fill="x", pady=(0, 10))
+        tk.Button(head, text=f"→ {t('back')}", command=self.tenants, bg=TH["btn2"], fg=TH["text"],
+                  bd=0, padx=12, pady=6, font=("Segoe UI", get_font_size(10), "bold"),
+                  cursor="hand2").pack(side=side)
+        title_box = tk.Frame(head, bg=TH["bg"]); title_box.pack(side=side, padx=10)
+        tk.Label(title_box, text=acc["name"], bg=TH["bg"], fg=TH["text"],
+                 font=("Segoe UI", get_font_size(18), "bold")).pack(anchor=anc)
+        tk.Label(title_box, text=f"{t('tenant_account')} · {t('phone')}: {acc['phone'] or '—'}",
+                 bg=TH["bg"], fg=TH["muted"], font=("Segoe UI", get_font_size(10))).pack(anchor=anc)
+        year_box = tk.Frame(head, bg=TH["bg"]); year_box.pack(side=opposite)
+        tk.Label(year_box, text=f"{t('year')}:", bg=TH["bg"], fg=TH["muted"],
+                 font=("Segoe UI", get_font_size(10), "bold")).pack(side=side, padx=(0, 6))
+        idx = next((i for i, (_, value) in enumerate(year_opts) if value == year), 0)
+        cmb_year = ttk.Combobox(year_box, values=[label for label, _ in year_opts], state="readonly",
+                                width=12, font=("Segoe UI", get_font_size(10)))
+        cmb_year.current(idx); cmb_year.pack(side=side)
+
+        card = tk.Frame(page, bg=navy, padx=18, pady=14); card.pack(fill="x", pady=(0, 10))
+        tk.Label(card, text=f"{t('account_current_balance')} · {acc['period']}", bg=navy, fg=gold_soft,
+                 font=("Segoe UI", get_font_size(10), "bold")).pack(anchor=anc)
+        tk.Label(card, text=fmt_money(bal["remaining"]), bg=navy, fg="#FFFFFF",
+                 font=("Segoe UI", get_font_size(23), "bold")).pack(anchor=anc, pady=(2, 8))
+        stats = tk.Frame(card, bg=navy); stats.pack(fill="x")
+        stat_items = [(t("total"), fmt_money(bal["total"])), (t("paid"), fmt_money(bal["paid"])),
+                      (t("overdue"), fmt_money(bal["overdue"]))]
+        if bal["credit"] > D("0.005"):
+            stat_items.append((t("credit"), fmt_money(bal["credit"])))
+        if acc["has_opening"]:
+            stat_items.append((t("opening_balance_label"), fmt_money(acc["opening_balance"])))
+        for i, (label, value) in enumerate(stat_items):
+            col = i if arabic else len(stat_items) - 1 - i
+            box = tk.Frame(stats, bg=navy); box.grid(row=0, column=col, sticky="nsew", padx=(0, 18))
+            tk.Label(box, text=label, bg=navy, fg=gold_soft, font=("Segoe UI", get_font_size(9))).pack(anchor="e" if arabic else "w")
+            tk.Label(box, text=value, bg=navy, fg="#FFFFFF", font=("Segoe UI", get_font_size(11), "bold")).pack(anchor="e" if arabic else "w")
+
+        first_collect = next((i for i in acc["installments"] if i["can_collect"] and not i["expense"]), None)
+        can_pay = "payments" in self.menu_buttons
+        actions = tk.Frame(page, bg=TH["bg"]); actions.pack(fill="x", pady=(0, 8))
+
+        def record():
+            if not can_pay:
+                return
+            if first_collect is not None:
+                row = {**first_collect, "party": acc["name"], "kind": "installment"}
+                self.collect_dashboard_payment(row, after=lambda: self.tenant_account(tenant_id, year))
+            elif acc["opening_overdue"] > D("0.005") and acc.get("carrier_contract_id"):
+                self.collect_opening_payment(acc, after=lambda: self.tenant_account(tenant_id, year))
+            else:
+                messagebox.showinfo(t("tenant_account"), t("no_collectable"), parent=self.root)
+
+        def remind():
+            if not acc["wa"]:
+                messagebox.showinfo(t("wa_reminder_title"), t("no_wa_number"), parent=self.root); return
+            overdue_inst = next((i for i in acc["installments"] if i["overdue"] and not i["expense"] and i["wa_text"]), None)
+            if overdue_inst:
+                self.remind_whatsapp({**overdue_inst, "party": acc["name"], "kind": "installment", "wa": acc["wa"]},
+                                     wa_text=overdue_inst["wa_text"])
+            elif acc["opening_wa_text"]:
+                carrier = next((c for c in acc["contracts"] if c["id"] == acc.get("carrier_contract_id")), {})
+                self.remind_whatsapp({"kind": "opening", "party": acc["name"], "wa": acc["wa"],
+                                      "remaining": acc["opening_overdue"], "due_date": "",
+                                      "contract_no": carrier.get("contract_no", ""), "unit": carrier.get("unit", "")},
+                                     wa_text=acc["opening_wa_text"])
+            else:
+                open_inst = next((i for i in acc["installments"] if i["remaining"] > D("0.005") and not i["expense"]), None)
+                if open_inst:
+                    self.remind_whatsapp({**open_inst, "party": acc["name"], "kind": "installment", "wa": acc["wa"]})
+                else:
+                    messagebox.showinfo(t("wa_reminder_title"), t("no_dues"), parent=self.root)
+
+        tk.Button(actions, text=f"💵 {t('record_payment')}", command=record,
+                  bg=navy, fg="white", activebackground=navy_soft, activeforeground="white",
+                  disabledforeground=TH["muted"], state="normal" if can_pay else "disabled",
+                  bd=0, padx=16, pady=7, font=("Segoe UI", get_font_size(10), "bold"),
+                  cursor="hand2").pack(side=side, padx=(0, 6))
+        tk.Button(actions, text=("📄 " + ("تصدير كشف الحساب" if arabic else "Export statement")),
+                  command=lambda: self.export_tenant_statement_pdf(tenant_id),
+                  bg=TH["btn2"], fg=TH["text"], bd=0, padx=16, pady=7,
+                  font=("Segoe UI", get_font_size(10), "bold"), cursor="hand2").pack(side=side, padx=6)
+        tk.Button(actions, text=f"💬 {t('remind_whatsapp')}", command=remind,
+                  bg=TH["btn2"], fg=TH["text"], bd=0, padx=16, pady=7,
+                  font=("Segoe UI", get_font_size(10), "bold"), cursor="hand2").pack(side=side, padx=6)
+        hint_txt = ""
+        if acc["opening_overdue"] > D("0.005") and first_collect is None:
+            hint_txt = t("opening_balance_due")
+        elif first_collect is not None:
+            hint_txt = "يُسدد أقدم قسط مفتوح أولاً" if arabic else "Collect the oldest unpaid installment first"
+        if hint_txt:
+            tk.Label(page, text=hint_txt, bg=TH["bg"], fg=TH["muted"],
+                     font=("Segoe UI", get_font_size(9))).pack(anchor=anc, pady=(0, 8))
+
+        # Contracts
+        contracts_card = tk.Frame(page, bg=TH["card"], highlightbackground=TH["card_border"], highlightthickness=1)
+        contracts_card.pack(fill="x", pady=(0, 10))
+        ch = tk.Frame(contracts_card, bg=TH["card"]); ch.pack(fill="x", padx=12, pady=(8, 4))
+        tk.Label(ch, text=f"{t('contracts')} ({len(acc['contracts'])})", bg=TH["card"], fg=TH["text"],
+                 font=("Segoe UI", get_font_size(11), "bold")).pack(side=side)
+        if acc["contracts"]:
+            ccols = ("contract", "type", "unit", "period", "total", "paid", "remaining", "overdue", "status")
+            cheads = {"contract": t("contract"), "type": t("type"), "unit": t("unit"), "period": t("period"),
+                      "total": t("total_after_vat"), "paid": t("paid"), "remaining": t("remaining"),
+                      "overdue": t("overdue"), "status": t("status")}
+            cw = {"contract": 95, "type": 85, "unit": 140, "period": 165, "total": 95, "paid": 90,
+                  "remaining": 95, "overdue": 90, "status": 85}
+            cwrap = tk.Frame(contracts_card, bg=TH["card"]); cwrap.pack(fill="x", padx=12, pady=(0, 10))
+            ctree = ttk.Treeview(cwrap, columns=ccols, show="headings", selectmode="browse",
+                                 height=min(8, max(2, len(acc["contracts"]))),
+                                 displaycolumns=ccols[::-1] if arabic else ccols)
+            for c in ccols:
+                ctree.heading(c, text=cheads[c], anchor="e" if arabic and c == "unit" else "center")
+                ctree.column(c, width=cw[c], anchor="center")
+            ctree.tag_configure("oddrow", background=TH["card"])
+            ctree.tag_configure("evenrow", background=blend_color(TH["accent"], TH["card"], 0.035))
+            ctree.tag_configure("due", foreground=UI_DANGER)
+            for i, c in enumerate(acc["contracts"]):
+                tags = ["evenrow" if i % 2 else "oddrow"]
+                if c["overdue"] > D("0.005"):
+                    tags.append("due")
+                ctree.insert("", "end", tags=tuple(tags), values=(
+                    c["contract_no"], c["type_label"], c["unit"] or "—",
+                    f"{c['start_date'] or '—'} → {c['end_date'] or '—'}", fmt_money(c["total"]),
+                    fmt_money(c["paid"]), fmt_money(c["remaining"]), fmt_money(c["overdue"]), c["status_label"]))
+            self.enable_tree_sorting(ctree)
+            self.table_shell(cwrap, ctree)
+
+        # Timeline: installments + payments chronologically
+        tl_card = tk.Frame(page, bg=TH["card"], highlightbackground=TH["card_border"], highlightthickness=1)
+        tl_card.pack(fill="x", pady=(0, 10))
+        th = tk.Frame(tl_card, bg=TH["card"]); th.pack(fill="x", padx=12, pady=(8, 4))
+        tk.Label(th, text=t("timeline"), bg=TH["card"], fg=TH["text"],
+                 font=("Segoe UI", get_font_size(11), "bold")).pack(side=side)
+        entries = []
+        if acc["has_opening"]:
+            carrier = next((c for c in acc["contracts"] if c["id"] == acc.get("carrier_contract_id")), {})
+            entries.append({"sort": ("0000-00-00", 0, "", 0), "date": "—", "kind": t("opening_balance_label"),
+                            "contract": carrier.get("contract_no", "—"),
+                            "detail": "رصيد مستحق قبل بداية العقود" if arabic else "Balance due from before the contracts",
+                            "amount": fmt_money(acc["opening_balance"]),
+                            "status": t("overdue") if acc["opening_overdue"] > D("0.005") else t("paid"),
+                            "state": "overdue" if acc["opening_overdue"] > D("0.005") else "paid"})
+        for inst in acc["installments"]:
+            paid = D(inst["paid"])
+            if inst["status"] == "paid":
+                label, state = t("inst_paid"), "paid"
+            elif inst["overdue"] and paid > D("0.005"):
+                label, state = f"{t('inst_overdue')} · {t('inst_partial')}", "overdue"
+            elif inst["overdue"]:
+                label, state = t("inst_overdue"), "overdue"
+            elif paid > D("0.005"):
+                label, state = t("inst_partial"), "partial"
+            else:
+                label, state = t("inst_upcoming"), "upcoming"
+            if inst["expense"]:
+                label = f"{label} · {t('expense_contract_label')}"
+            detail = f"{t('invoice_installment')} #{inst['seq']}"
+            if paid > D("0.005"):
+                detail += f" · {t('paid')} {fmt_money(paid)}"
+            detail += f" · {t('remaining')} {fmt_money(inst['remaining'])}"
+            entries.append({"sort": (inst["due_date"] or "9999-12-31", 0, inst["contract_no"], inst["seq"] or 0),
+                            "date": inst["due_date"] or "—", "kind": t("invoice_installment"),
+                            "contract": inst["contract_no"], "detail": detail,
+                            "amount": fmt_money(inst["amount"]), "status": label, "state": state})
+        for p in acc["payments"]:
+            state = "voided" if p["voided"] else "payment"
+            status = t("active_status")
+            detail = f"{t('payment_receipt')} {p['receipt_no'] or '—'} · {p['method_label']}"
+            if p["voided"]:
+                status = t("voided_status")
+                detail = f"{t('voided_status')}: {p['void_reason'] or '—'} · {detail}"
+            entries.append({"sort": (p["pay_date"] or "9999-12-31", 1, p["contract_no"], p["id"]),
+                            "date": p["pay_date"] or "—", "kind": t("payment_receipt"),
+                            "contract": p["contract_no"], "detail": detail,
+                            "amount": fmt_money(p["amount"]), "status": status, "state": state})
+        entries.sort(key=lambda item: item["sort"])
+        if not entries:
+            tk.Label(tl_card, text=t("no_data"), bg=TH["card"], fg=TH["muted"],
+                     font=("Segoe UI", get_font_size(10))).pack(anchor=anc, padx=12, pady=(0, 12))
+        else:
+            tcols = ("date", "kind", "contract", "detail", "amount", "status")
+            theads = {"date": t("date"), "kind": t("type"), "contract": t("contract"), "detail": t("details"),
+                      "amount": t("amount"), "status": t("status")}
+            tw = {"date": 95, "kind": 95, "contract": 95, "detail": 330, "amount": 100, "status": 150}
+            twrap = tk.Frame(tl_card, bg=TH["card"]); twrap.pack(fill="x", padx=12, pady=(0, 10))
+            ttree = ttk.Treeview(twrap, columns=tcols, show="headings", selectmode="browse",
+                                 height=min(16, max(4, len(entries))),
+                                 displaycolumns=tcols[::-1] if arabic else tcols)
+            for c in tcols:
+                ttree.heading(c, text=theads[c])
+                ttree.column(c, width=tw[c], anchor="e" if c == "amount" else ("w" if c == "detail" else "center"))
+            ttree.tag_configure("oddrow", background=TH["card"])
+            ttree.tag_configure("evenrow", background=blend_color(TH["accent"], TH["card"], 0.035))
+            ttree.tag_configure("overdue", foreground=UI_DANGER)
+            ttree.tag_configure("partial", foreground=UI_WARN)
+            ttree.tag_configure("paid", foreground=UI_OK)
+            ttree.tag_configure("upcoming", foreground=TH["muted"])
+            ttree.tag_configure("voided", foreground=TH["muted"])
+            for i, e in enumerate(entries):
+                ttree.insert("", "end", tags=(e["state"], "evenrow" if i % 2 else "oddrow"),
+                             values=(e["date"], e["kind"], e["contract"], e["detail"], e["amount"], e["status"]))
+            self.enable_tree_sorting(ttree)
+            self.table_shell(twrap, ttree)
+
+        def year_changed(event=None):
+            if cmb_year.current() >= 0:
+                self._acct_year = year_opts[cmb_year.current()][1]
+                self.tenant_account(tenant_id, self._acct_year)
+        cmb_year.bind("<<ComboboxSelected>>", year_changed)
+
     def dashboard_collections(self, year, side):
         arabic = CURRENT_LANG == "ar"
-        rows = collection_followup(year)
+        opposite = "left" if arabic else "right"
+        anc = "e" if arabic else "w"
+        navy = TH.get("navy", "#0F1E3D"); navy_soft = TH.get("navy_soft", "#1B2F5B")
+        gold = TH.get("gold", "#C9A227")
+        ov = collection_overview(year)
+        rows = ov["rows"]
+        today_iso = ov["today"]
+        filter_key = getattr(self, "_dash_filter", "all")
+        if filter_key not in ("all", "overdue", "upcoming"):
+            filter_key = "all"
+
         panel = tk.Frame(self.content, bg=TH["card"], highlightbackground=TH["card_border"],
                          highlightthickness=1)
         panel.pack(fill="x", padx=30, pady=(0, 10))
         header = tk.Frame(panel, bg=TH["card"])
-        header.pack(fill="x", padx=12, pady=6)
-        tk.Label(header, text="متابعة التحصيل" if arabic else "Rent collection",
-                 bg=TH["card"], fg=TH["text"],
+        header.pack(fill="x", padx=12, pady=(8, 4))
+        tk.Label(header, text=f"{t('needs_followup')} ({len(rows)})", bg=TH["card"], fg=TH["text"],
                  font=("Segoe UI", get_font_size(11), "bold")).pack(side=side, padx=5)
-        columns = ("party", "unit", "contract", "due", "balance")
-        body = tk.Frame(panel, bg=TH["card"])
-        tree = ttk.Treeview(body, columns=columns, show="headings", height=4, selectmode="browse",
+        note_lbl = tk.Label(header, bg=TH["card"], fg=TH["muted"], font=("Segoe UI", get_font_size(9)))
+        note_lbl.pack(side=opposite, padx=6)
+
+        sub = tk.Frame(panel, bg=TH["card"]); sub.pack(fill="x", padx=12, pady=(0, 4))
+        chip_defs = (
+            ("all", f"{t('view_all')} · {len(rows)}"),
+            ("overdue", f"{t('overdue_installments')} · {fmt_money(ov['overdue_total'])}"),
+            ("upcoming", f"{t('due_within_7')} · {fmt_money(ov['upcoming_total'])}"),
+        )
+        chips = {}
+
+        body = tk.Frame(panel, bg=TH["card"]); body.pack(fill="x", padx=12, pady=(0, 8))
+        tree_wrap = tk.Frame(body, bg=TH["card"]); tree_wrap.pack(side=side, fill="x", expand=True)
+        columns = ("party", "unit", "contract", "due", "status", "remaining")
+        heads = {"party": t("party"), "unit": t("unit"), "contract": t("contract"),
+                 "due": t("due_date"), "status": t("status"), "remaining": t("remaining")}
+        widths = {"party": 175, "unit": 165, "contract": 95, "due": 95, "status": 135, "remaining": 105}
+        tree = ttk.Treeview(tree_wrap, columns=columns, show="headings", height=6, selectmode="browse",
                             displaycolumns=columns[::-1] if arabic else columns)
-        for column, label, width in zip(columns, (t("party"), t("unit"), t("contract"),
-                                                 t("due_date"), t("remaining")), (160, 175, 100, 105, 105)):
-            tree.heading(column, text=label)
-            tree.column(column, width=width, anchor="center")
+        for c in columns:
+            tree.heading(c, text=heads[c], anchor="e" if arabic and c in ("party", "unit") else "center")
+            tree.column(c, width=widths[c], anchor="e" if arabic and c in ("party", "unit") else "center")
+        tree.tag_configure("oddrow", background=TH["card"])
+        tree.tag_configure("evenrow", background=blend_color(TH["accent"], TH["card"], 0.035))
+        tree.tag_configure("due", foreground=UI_DANGER)
+        tree.tag_configure("open", foreground=UI_WARN)
+        tree.tag_configure("today", foreground=UI_WARN)
+        self.enable_tree_sorting(tree)
+        self.table_shell(tree_wrap, tree)
         selected_rows = {}
-        opposite = "left" if side == "right" else "right"
+        current = {"row": None}
 
-        def collect():
+        def status_label(row):
+            if row["kind"] == "opening":
+                return t("opening_balance_due")
+            if row["overdue"]:
+                return t("overdue")
+            if row["due_date"] and row["due_date"] <= today_iso:
+                return t("due_today")
+            return t("due_within_7")
+
+        def status_color(row):
+            if row["overdue"] or row["kind"] == "opening":
+                return UI_DANGER if row["overdue"] else UI_WARN
+            if row["due_date"] and row["due_date"] <= today_iso:
+                return UI_WARN
+            return navy
+
+        def make_details(parent, side_col):
+            box = tk.Frame(parent, bg=TH["card"], padx=10, pady=8)
+            name = tk.Label(box, text="—", bg=TH["card"], fg=TH["text"], anchor=anc, justify=("right" if arabic else "left"),
+                            font=("Segoe UI", get_font_size(11), "bold"))
+            name.pack(fill="x")
+            meta = tk.Label(box, text="", bg=TH["card"], fg=TH["muted"], anchor=anc, justify=("right" if arabic else "left"),
+                            font=("Segoe UI", get_font_size(9)))
+            meta.pack(fill="x", pady=(2, 6))
+            status = tk.Label(box, text="", bg=TH["card"], fg=TH["text"], anchor=anc,
+                              font=("Segoe UI", get_font_size(10), "bold"))
+            status.pack(fill="x")
+            due = tk.Label(box, text="", bg=TH["card"], fg=TH["text"], anchor=anc,
+                           font=("Segoe UI", get_font_size(10)))
+            due.pack(fill="x")
+            amt = tk.Label(box, text="", bg=TH["card"], fg=TH["text"], anchor=anc,
+                           font=("Segoe UI", get_font_size(15), "bold"))
+            amt.pack(fill="x", pady=(2, 4))
+            note = tk.Label(box, text="", bg=TH["card"], fg=UI_WARN, anchor=anc, justify=("right" if arabic else "left"),
+                            wraplength=250, font=("Segoe UI", get_font_size(9)))
+            note.pack(fill="x", pady=(0, 6))
+            btns = tk.Frame(box, bg=TH["card"]); btns.pack(fill="x")
+            pay_btn = tk.Button(btns, text=t("record_payment"), command=lambda: collect_selected(),
+                                bg=navy, fg="white", activebackground=navy_soft, activeforeground="white",
+                                disabledforeground=TH["muted"], bd=0, padx=10, pady=5,
+                                font=("Segoe UI", get_font_size(9), "bold"), cursor="hand2")
+            pay_btn.pack(side=side_col, padx=(0, 4))
+            wa_btn = tk.Button(btns, text=t("remind_whatsapp"), command=lambda: wa_selected(),
+                               bg=TH["btn2"], fg=TH["text"], bd=0, padx=10, pady=5,
+                               font=("Segoe UI", get_font_size(9)), cursor="hand2")
+            wa_btn.pack(side=side_col, padx=4)
+            acct_btn = tk.Button(box, text=t("tenant_account"), command=lambda: account_selected(),
+                                 bg=TH["btn2"], fg=TH["text"], bd=0, padx=10, pady=5,
+                                 font=("Segoe UI", get_font_size(9)), cursor="hand2")
+            acct_btn.pack(fill="x", pady=(6, 0))
+            return {"box": box, "name": name, "meta": meta, "status": status, "due": due,
+                    "amt": amt, "note": note, "pay": pay_btn, "wa": wa_btn, "acct": acct_btn}
+
+        side_wrap = tk.Frame(body, bg=TH["card"], width=265)
+        side_wrap.pack_propagate(False)
+        side_details = make_details(side_wrap, "left" if arabic else "right")
+        side_details["box"].pack(fill="both", expand=True)
+        inline_wrap = tk.Frame(panel, bg=TH["card"])
+        inline_details = make_details(inline_wrap, "left" if arabic else "right")
+        inline_details["box"].pack(fill="x")
+        views = (side_details, inline_details)
+
+        def apply_layout(event=None):
+            try: width = panel.winfo_width()
+            except tk.TclError: return
+            narrow = width < 1020
+            if getattr(apply_layout, "state", None) == narrow: return
+            apply_layout.state = narrow
+            if narrow:
+                side_wrap.pack_forget()
+                if not inline_wrap.winfo_ismapped():
+                    inline_wrap.pack(fill="x", padx=12, pady=(0, 8))
+            else:
+                inline_wrap.pack_forget()
+                side_wrap.pack(side=opposite, fill="y", padx=(10, 0))
+        panel.bind("<Configure>", apply_layout)
+
+        def selected_row():
             selection = tree.selection()
-            if selection and selected_rows[selection[0]]["can_collect"]:
-                self.collect_dashboard_payment(selected_rows[selection[0]])
+            return selected_rows.get(selection[0]) if selection else None
 
-        def update_action(event=None):
-            selection = tree.selection()
-            eligible = selection and selected_rows[selection[0]]["can_collect"]
-            action.configure(state="normal" if eligible else "disabled")
-            hint.configure(text=(
-                "سدّد أقدم قسط مفتوح في العقد أولاً" if arabic else "Collect the oldest unpaid installment first"
-            ) if selection and not eligible else "")
+        def collect_selected():
+            row = selected_row()
+            if row and row["can_collect"] and "payments" in self.menu_buttons:
+                self.collect_dashboard_payment(row)
 
-        action = tk.Button(header, text="تسجيل دفعة" if arabic else "Record payment",
-                           command=collect, bg=TH["accent"], fg="white", bd=0, padx=12, pady=4)
-        if "payments" in self.menu_buttons:
-            action.pack(side=opposite)
-            tree.bind("<<TreeviewSelect>>", update_action)
-        hint = tk.Label(header, bg=TH["card"], fg=TH["muted"])
-        hint.pack(side=opposite, padx=6)
+        def wa_selected():
+            row = selected_row()
+            if row:
+                self.remind_whatsapp(row)
 
-        body.pack(fill="x", padx=12, pady=(0, 8))
-        tree.pack(side="left", fill="x", expand=True)
-        scroll = ttk.Scrollbar(body, orient="vertical", command=tree.yview)
-        scroll.pack(side="right", fill="y")
-        tree.configure(yscrollcommand=scroll.set)
+        def account_selected():
+            row = selected_row()
+            if row and row.get("tenant_id"):
+                self.tenant_account(row["tenant_id"])
 
-        def show(overdue):
+        def paint_details(view, row):
+            if not row:
+                view["name"].configure(text="—")
+                for key in ("meta", "status", "due", "amt", "note"):
+                    view[key].configure(text="")
+                view["pay"].configure(state="disabled")
+                view["wa"].configure(state="disabled")
+                view["acct"].configure(state="disabled")
+                return
+            view["name"].configure(text=row["party"])
+            view["meta"].configure(text=f"{row['contract_no']} · {row['unit'] or '—'}")
+            view["status"].configure(text=status_label(row), fg=status_color(row))
+            view["due"].configure(text=f"{t('due_date')}: {row['due_date'] or '—'}")
+            amount_txt = fmt_money(row["remaining"])
+            if row["paid"] > D("0.005"):
+                amount_txt += f"   ({t('paid')}: {fmt_money(row['paid'])})"
+            view["amt"].configure(text=amount_txt)
+            if row["kind"] == "opening":
+                note = t("opening_balance_due")
+            elif not row["can_collect"]:
+                note = t("collect_oldest_first")
+            else:
+                note = ""
+            view["note"].configure(text=note)
+            can_pay = bool(row["can_collect"]) and "payments" in self.menu_buttons
+            view["pay"].configure(state="normal" if can_pay else "disabled")
+            view["wa"].configure(state="normal" if (row["overdue"] and row.get("wa")) else "disabled")
+            view["acct"].configure(state="normal" if row.get("tenant_id") else "disabled")
+
+        def update_details(event=None):
+            current["row"] = selected_row()
+            for view in views:
+                paint_details(view, current["row"])
+
+        tree.bind("<<TreeviewSelect>>", update_details)
+
+        def show_filter(kind):
+            if kind not in ("all", "overdue", "upcoming"):
+                kind = "all"
+            self._dash_filter = kind
+            filter_key = kind
+            for key, btn in chips.items():
+                btn.configure(bg=navy if key == kind else TH["btn2"],
+                              fg="white" if key == kind else TH["text"])
             tree.delete(*tree.get_children())
             selected_rows.clear()
+            shown = 0
             for row in rows:
-                if row["overdue"] != overdue:
+                if kind == "overdue" and not row["overdue"]:
                     continue
-                unit = " · ".join(part for part in (row["prop"], row["unit_no"]) if part) or "—"
-                item = tree.insert("", "end", values=(row["party"], unit, row["contract_no"],
-                                                       row["due_date"], fmt_money(row["remaining"])))
+                if kind == "upcoming" and row["overdue"]:
+                    continue
+                tags = ["evenrow" if shown % 2 else "oddrow"]
+                if row["overdue"]:
+                    tags.append("due")
+                elif row["kind"] == "opening":
+                    tags.append("open")
+                elif row["due_date"] and row["due_date"] <= today_iso:
+                    tags.append("today")
+                item = tree.insert("", "end", tags=tuple(tags), values=(
+                    row["party"], row["unit"] or "—", row["contract_no"], row["due_date"] or "—",
+                    status_label(row), fmt_money(row["remaining"])))
                 selected_rows[item] = row
-            update_action()
-            if not selected_rows:
-                hint.configure(text=t("no_data"))
+                shown += 1
+            tree.configure(height=min(8, max(3, shown)))
+            if shown == 0:
+                note_lbl.configure(text=t("no_data"))
+            elif kind in ("overdue", "all") and ov["has_opening"]:
+                note_lbl.configure(text=f"{t('opening_balance_included')}: {fmt_money(ov['opening_total'])}")
+            elif kind == "upcoming":
+                note_lbl.configure(text=f"{t('due_within_7')}: {fmt_money(ov['upcoming_total'])}")
+            else:
+                note_lbl.configure(text="")
+            update_details()
 
-        for overdue, label in ((True, "أقساط متأخرة" if arabic else "Overdue installments"),
-                               (False, "خلال ٧ أيام" if arabic else "Next 7 days")):
-            total = sum((row["remaining"] for row in rows if row["overdue"] == overdue), D0)
-            tk.Button(header, text=f"{label} · {fmt_money(total)}",
-                      command=lambda value=overdue: show(value), bd=0, padx=9, pady=4,
-                      bg=TH["btn2"], fg=TH["text"]).pack(side=side, padx=3)
-        show(any(row["overdue"] for row in rows))
+        for key, label in chip_defs:
+            btn = tk.Button(sub, text=label, command=lambda k=key: show_filter(k), bd=0,
+                            padx=10, pady=4, font=("Segoe UI", get_font_size(9), "bold"), cursor="hand2")
+            btn.pack(side=side, padx=(0, 4))
+            chips[key] = btn
+        show_filter(filter_key)
+        panel.after_idle(apply_layout)
+        self._show_followup = show_filter
+        self._dash_tree = tree
+        self._dash_rows = selected_rows
 
-    def collect_dashboard_payment(self, row):
-        arabic = CURRENT_LANG == "ar"
-        balance = row["remaining"]
-        fields = self.payment_fields([])[1:]
-        fields = [field for field in fields if field["key"] != "due_date"]
-
-        def preview(data):
-            amount = D(collection_payment_amount(data["amount"]))
-            return [
-                (t("due_date"), row["due_date"], TH["text"]),
-                (t("remaining"), fmt_money(balance), TH["text"]),
-                ("المتبقي بعد الدفعة" if arabic else "Remaining after payment",
-                 fmt_money(balance - amount) if 0 < amount <= balance else "—", TH["accent"]),
-            ]
-
-        def save(data):
-            data.update(contract_id=row["contract_id"], due_date=row["due_date"])
-            save_payment_record(data, self.user["id"], installment_seq=row["seq"],
-                                expected_remaining=balance)
-            self.root.after_idle(self.dashboard)
-
-        title = "تسجيل دفعة" if arabic else "Record payment"
-        self.open_form(f"{title} · {row['party']} · {row['contract_no']}", fields,
-                       {"amount": str(balance), "method": "نقدي", "pay_date": today_s()},
-                       save, summary_fn=preview)
 
     def dashboard(self):
         self.set_active_page("dashboard")
@@ -1000,32 +1550,59 @@ class RPMSApp:
                       cursor="hand2", font=("Segoe UI", get_font_size(10), "bold")
                       ).pack(side=opposite, padx=4)
 
+        navy = TH.get("navy", "#0F1E3D"); navy_soft = TH.get("navy_soft", "#1B2F5B")
+        gold = TH.get("gold", "#C9A227"); gold_soft = TH.get("gold_soft", "#E6C766")
         totals = financial_totals(year)
-        if year is None:
-            overdue_total = sum((item["remaining"] for item in all_installment_rows()
-                                 if item["status"] == "overdue" and item["contract_type"] != "مصروف"), D0)
-            overdue_total += standing_overdue()
-        else:
-            overdue_total = year_overdue_total(year)
+        ov_head = collection_overview(year)
         cards = tk.Frame(self.content, bg=TH["bg"])
         cards.pack(fill="x", padx=26, pady=(0, 12))
+        self._show_followup = None
+        collected_click = (lambda: self.open_collected(year)) if "payments" in self.menu_buttons else None
+        overdue_click = lambda: self._show_followup and self._show_followup("overdue")
+        upcoming_click = lambda: self._show_followup and self._show_followup("upcoming")
+        overdue_sub = f"{ov_head['overdue_count']} " + ("قسط" if arabic else "items")
+        if ov_head["has_opening"]:
+            overdue_sub += f" · {t('opening_balance_included')}"
         metrics = (
-            ("الإيجارات المحصّلة" if arabic else "Rent collected", totals["cash_in"], "#10B981"),
-            ("مدفوعات المصروفات" if arabic else "Expenses paid", totals["cash_out"], TH["accent"]),
-            (t("overdue_total"), overdue_total, "#B96714"),
-            (t("net_collected"), totals["cash_in"] - totals["cash_out"], "#13766F"),
+            {"label": t("rent_collected"), "value": totals["cash_in"],
+             "sub": ("عرض الدفعات" if arabic else "View payments"), "color": gold,
+             "on_click": collected_click, "primary": True},
+            {"label": t("overdue_installments"), "value": ov_head["overdue_total"],
+             "sub": overdue_sub, "color": UI_DANGER, "on_click": overdue_click},
+            {"label": t("due_within_7"), "value": ov_head["upcoming_total"],
+             "sub": f"{ov_head['upcoming_count']} " + ("قسط" if arabic else "items"),
+             "color": gold, "on_click": upcoming_click},
+            {"label": "مدفوعات المصروفات" if arabic else "Expenses paid", "value": totals["cash_out"],
+             "sub": "", "color": TH["accent"]},
+            {"label": t("net_collected"), "value": totals["cash_in"] - totals["cash_out"],
+             "sub": "", "color": UI_OK},
         )
-        for index, (label, value, color) in enumerate(metrics):
+        for index, item in enumerate(metrics):
             column = len(metrics) - index - 1 if arabic else index
             cards.grid_columnconfigure(column, weight=1, uniform="metrics")
-            card = tk.Frame(cards, bg=TH["card"], padx=14, pady=12,
-                            highlightbackground=TH["card_border"], highlightthickness=1)
+            primary = bool(item.get("primary"))
+            bg = navy if primary else TH["card"]
+            fg_main = "#FFFFFF" if primary else TH["text"]
+            fg_sub = gold_soft if primary else TH["muted"]
+            border = navy if primary else TH["card_border"]
+            card = tk.Frame(cards, bg=bg, padx=14, pady=11, highlightbackground=border,
+                            highlightthickness=1, cursor="hand2" if item.get("on_click") else "")
             card.grid(row=0, column=column, sticky="nsew", padx=4)
-            tk.Frame(card, bg=color, width=24, height=3).pack(anchor=anc, pady=(0, 8))
-            tk.Label(card, text=label, bg=TH["card"], fg=TH["muted"],
-                     font=("Segoe UI", get_font_size(10))).pack(anchor=anc)
-            tk.Label(card, text=fmt_money(value), bg=TH["card"], fg=TH["text"],
-                     font=("Segoe UI", get_font_size(17), "bold")).pack(anchor=anc, pady=(4, 0))
+            strip = tk.Frame(card, bg=gold if primary else item["color"], width=24, height=3)
+            strip.pack(anchor=anc, pady=(0, 8))
+            lbl = tk.Label(card, text=item["label"], bg=bg, fg=fg_sub,
+                           font=("Segoe UI", get_font_size(10), "bold" if primary else "normal"))
+            lbl.pack(anchor=anc)
+            val = tk.Label(card, text=fmt_money(item["value"]), bg=bg, fg=fg_main,
+                           font=("Segoe UI", get_font_size(17), "bold"))
+            val.pack(anchor=anc, pady=(4, 0))
+            sub_lbl = tk.Label(card, text=item.get("sub", ""), bg=bg, fg=fg_sub,
+                               font=("Segoe UI", get_font_size(9)), anchor=anc, justify=("right" if arabic else "left"), wraplength=210)
+            sub_lbl.pack(anchor=anc, pady=(2, 0))
+            if item.get("on_click"):
+                handler = item["on_click"]
+                for widget in (card, strip, lbl, val, sub_lbl):
+                    widget.bind("<Button-1>", lambda event, fn=handler: fn())
 
         self.dashboard_collections(year, side)
 
@@ -2334,6 +2911,9 @@ class RPMSApp:
         def statement(tree):
             s = tree.selection()
             if s: self.export_tenant_statement_pdf(tree.item(s[0])["values"][0])
+        def open_account(tree):
+            s = tree.selection()
+            if s: self.tenant_account(int(tree.item(s[0])["values"][0]))
         def add_opening_balance(tree):
             s = tree.selection()
             if not s: return
@@ -2351,7 +2931,7 @@ class RPMSApp:
             def val(x): return "—" if x in (None, "") else x
             return (r[0], r[1], t_option(r[8] or "فرد"), rep, val(r[2]), val(r[3]), val(r[4]), val(r[5]),
                     f"{D(r[6] or 0):,.2f}", r[7])
-        self.make_table(f"👥 {t('tenants')}", [("id", t('id'), 50), ("name", t('name'), 190), ("type", t('tenant_type'), 90), ("rep", t('representative'), 190), ("id_no", t('id_no'), 130), ("phone", t('phone'), 130), ("email", t('email'), 170), ("work", t('work'), 150), ("opening", t('opening_balance'), 120), ("contracts", t('contracts'), 80)], [trow(r) for r in rows], add, edit, delete, extra_tree=[(f"📄 {t('reports_pdf')}", statement, "#7C3AED"), (f"💰 {t('opening_balance')}", add_opening_balance, "#D97706")])
+        self.make_table(f"👥 {t('tenants')}", [("id", t('id'), 50), ("name", t('name'), 190), ("type", t('tenant_type'), 90), ("rep", t('representative'), 190), ("id_no", t('id_no'), 130), ("phone", t('phone'), 130), ("email", t('email'), 170), ("work", t('work'), 150), ("opening", t('opening_balance'), 120), ("contracts", t('contracts'), 80)], [trow(r) for r in rows], add, edit, delete, extra_tree=[(f"👤 {t('tenant_account')}", open_account, TH.get("navy", "#0F1E3D")), (f"📄 {t('reports_pdf')}", statement, "#7C3AED"), (f"💰 {t('opening_balance')}", add_opening_balance, "#D97706")])
 
     def contract_form_fields(self, current_cycle=None):
         units = q("SELECT u.id, p.name || ' - ' || u.unit_no FROM units u LEFT JOIN properties p ON u.property_id=p.id")

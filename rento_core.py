@@ -136,6 +136,15 @@ THEMES["midnight"] = {
     "sidebar_hover": "#E6F0EA", "sidebar_hover_fg": "#174C3D",
     "sidebar_active": "#146751", "sidebar_active_fg": "#FFFFFF",
 }
+NAVY = "#0F1E3D"
+NAVY_SOFT = "#1B2F5B"
+GOLD = "#C9A227"
+GOLD_SOFT = "#E6C766"
+for _theme in THEMES.values():
+    _theme.setdefault("navy", NAVY)
+    _theme.setdefault("navy_soft", NAVY_SOFT)
+    _theme.setdefault("gold", GOLD)
+    _theme.setdefault("gold_soft", GOLD_SOFT)
 TH = THEMES[CURRENT_THEME]
 
 def theme_label(key=None):
@@ -783,6 +792,79 @@ TRANSLATIONS["en"].update({
     "audit_تحديث الختم والتوقيع": "Update stamp and signature"
 })
 
+TRANSLATIONS["ar"].update({
+    "rent_collected": "الإيجارات المحصّلة",
+    "overdue_installments": "أقساط متأخرة",
+    "due_within_7": "مستحقة خلال ٧ أيام",
+    "needs_followup": "مطلوب متابعتها",
+    "upcoming_group": "قادمة (خلال ٧ أيام)",
+    "due_today": "مستحق اليوم",
+    "opening_balance_included": "يشمل الرصيد الافتتاحي للمستأجرين",
+    "opening_balance_due": "رصيد افتتاحي مستحق",
+    "tenant_account": "حساب المستأجر",
+    "record_payment": "تسجيل دفعة",
+    "remind_whatsapp": "تذكير واتساب",
+    "wa_reminder_title": "تذكير واتساب",
+    "wa_reminder_hint": "راجع الرسالة وعدّلها قبل الإرسال. الإرسال النهائي يتم من واتساب.",
+    "wa_reminder_msg": "عزيزي {party}،\nنود تذكيركم بأن قسط الإيجار للوحدة {unit} بموجب العقد {contract_no} بمبلغ {amount} مستحق السداد بتاريخ {due_date}.\nنرجو التكرم بالسداد في أقرب وقت. شكراً لتعاونكم.",
+    "open_whatsapp": "فتح واتساب",
+    "no_wa_number": "لا يوجد رقم واتساب صالح لهذا المستأجر.",
+    "account_current_balance": "الرصيد الحالي",
+    "opening_balance_label": "الرصيد الافتتاحي",
+    "payment_history": "سجل الدفعات",
+    "timeline": "السجل الزمني",
+    "invoice_installment": "قسط",
+    "payment_receipt": "دفعة",
+    "voided_label": "ملغاة",
+    "no_dues": "لا توجد مستحقات مفتوحة.",
+    "no_payments_period": "لا توجد دفعات في هذه الفترة.",
+    "collect_oldest_first": "لا يمكن تحصيل هذا القسط مباشرة — سدّد أقدم قسط مفتوح في العقد أولاً.",
+    "remaining_after": "المتبقي بعد الدفعة",
+    "payment_saved": "تم تسجيل الدفعة.",
+    "no_collectable": "لا يوجد قسط قابل للتحصيل حالياً.",
+    "expense_contract_label": "عقد مصروف",
+    "period": "الفترة",
+    "back": "رجوع",
+    "view_all": "عرض الكل",
+    "stale_form": "تغير الرصيد منذ فتح النموذج. أغلق النموذج وحدّث البيانات ثم أعد المحاولة.",
+})
+TRANSLATIONS["en"].update({
+    "rent_collected": "Rent collected",
+    "overdue_installments": "Overdue installments",
+    "due_within_7": "Due within 7 days",
+    "needs_followup": "Needs follow-up",
+    "upcoming_group": "Upcoming (within 7 days)",
+    "due_today": "Due today",
+    "opening_balance_included": "Includes tenant opening balances",
+    "opening_balance_due": "Opening balance due",
+    "tenant_account": "Tenant account",
+    "record_payment": "Record payment",
+    "remind_whatsapp": "Remind on WhatsApp",
+    "wa_reminder_title": "WhatsApp reminder",
+    "wa_reminder_hint": "Review and edit the message before sending. The final send happens in WhatsApp.",
+    "wa_reminder_msg": "Dear {party},\nThis is a reminder that the rent installment for unit {unit} under contract {contract_no}, amounting to {amount}, was due on {due_date}.\nKindly arrange payment as soon as possible. Thank you.",
+    "open_whatsapp": "Open WhatsApp",
+    "no_wa_number": "This tenant has no usable WhatsApp number.",
+    "account_current_balance": "Current balance",
+    "opening_balance_label": "Opening balance",
+    "payment_history": "Payment history",
+    "timeline": "Timeline",
+    "invoice_installment": "Installment",
+    "payment_receipt": "Payment",
+    "voided_label": "Voided",
+    "no_dues": "No open dues.",
+    "no_payments_period": "No payments in this period.",
+    "collect_oldest_first": "This installment can't be collected directly — collect the oldest unpaid installment first.",
+    "remaining_after": "Remaining after payment",
+    "payment_saved": "Payment recorded.",
+    "no_collectable": "No installment is collectable right now.",
+    "expense_contract_label": "Expense contract",
+    "period": "Period",
+    "back": "Back",
+    "view_all": "View all",
+    "stale_form": "The balance changed since this form was opened. Close the form, refresh, and try again.",
+})
+
 def t(key): return TRANSLATIONS.get(CURRENT_LANG, TRANSLATIONS["ar"]).get(key, key)
 def t_role(r): return t(f"role_{r}")
 
@@ -1419,6 +1501,363 @@ def collection_followup(year=None):
         rows.append({**row, "can_collect": first_open, "overdue": due < today})
     return sorted(rows, key=lambda row: (row["due_dt"], row["contract_id"], row["seq"]))
 
+_DIGIT_TRANS = str.maketrans("٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹٫٬", "01234567890123456789.,")
+
+def wa_usable(number):
+    return bool(number) and len(number) >= 9 and len(number) <= 15
+
+def _unit_label(prop, unit_no):
+    return " · ".join(str(x) for x in (prop, unit_no) if x) or "—"
+
+def _collection_contacts():
+    """Contract id -> tenant/contact info used by the collection worklist."""
+    out = {}
+    for r in q("""SELECT c.id, c.tenant_id, c.start_date,
+                         COALESCE(t.name, c.landlord_name, '—') AS party,
+                         COALESCE(t.phone, '') AS phone, COALESCE(t.rep_phone, '') AS rep_phone
+                  FROM contracts c LEFT JOIN tenants t ON c.tenant_id = t.id"""):
+        wa = tenant_wa_number(r)
+        out[r["id"]] = {"tenant_id": r["tenant_id"], "start_date": r["start_date"],
+                        "party": r["party"], "phone": r["phone"] or r["rep_phone"] or "",
+                        "wa": wa if wa_usable(wa) else ""}
+    return out
+
+def collection_overview(year=None):
+    """Overdue + due-within-7 worklist plus the totals it reconciles against.
+
+    Overdue rows add up exactly to the dashboard overdue figure: without a year that is
+    open overdue installments + the overdue part of tenant opening balances; with a fiscal
+    year it is year_overdue_total(year). Expense contracts are excluded, rows are sorted
+    oldest due date first, and due-today installments stay in the upcoming group.
+    """
+    today = date.today()
+    horizon = today + timedelta(days=7)
+    contacts = _collection_contacts()
+    all_rows = all_installment_rows()
+    first_open = {}
+    for row in all_rows:
+        if row["contract_type"] == "مصروف" or row["status"] == "paid":
+            continue
+        first_open.setdefault(row["contract_id"], row)
+
+    def add_row(base, **kw):
+        if not isinstance(base, dict):
+            base = dict(base)
+        cid = base["contract_id"] if "contract_id" in base else base["id"]
+        info = contacts.get(cid, {})
+        return {
+            "kind": kw.get("kind", "installment"), "contract_id": cid,
+            "contract_no": base["contract_no"],
+            "tenant_id": kw.get("tenant_id", base.get("tenant_id", info.get("tenant_id"))),
+            "party": base.get("party") or info.get("party") or "—",
+            "prop": base.get("prop"), "unit_no": base.get("unit_no"),
+            "unit": _unit_label(base.get("prop"), base.get("unit_no")),
+            "seq": kw.get("seq", base.get("seq")),
+            "due_date": kw.get("due_date", base.get("due_date")),
+            "amount": kw.get("amount", base.get("amount", D0)),
+            "paid": kw.get("paid", base.get("paid", D0)),
+            "remaining": kw.get("remaining", base.get("remaining", D0)),
+            "overdue": bool(kw["overdue"]), "days_late": kw.get("days_late", 0),
+            "status": kw.get("status", base.get("status", "upcoming")),
+            "can_collect": bool(kw.get("can_collect", False)),
+            "phone": info.get("phone", ""), "wa": info.get("wa", ""),
+        }
+
+    rows = []
+    fy = q1("SELECT * FROM fiscal_years WHERE year=?", (year,)) if year is not None else None
+    start_dt = parse_date(fy["start_date"]) if fy else None
+    end_dt = parse_date(fy["end_date"]) if fy else None
+    if year is None or not fy:
+        for row in all_rows:
+            if row["contract_type"] == "مصروف" or row["remaining"] <= Decimal("0.005"):
+                continue
+            due = row["due_dt"]
+            if due > horizon:
+                continue
+            first = first_open.get(row["contract_id"])
+            rows.append(add_row(row, overdue=due < today,
+                                days_late=max(0, (today - due).days),
+                                can_collect=bool(first is not None and first["contract_id"] == row["contract_id"]
+                                                 and first["seq"] == row["seq"]
+                                                 and first["due_date"] == row["due_date"])))
+        balances = contract_balances()
+        for cid, extra in standing_carried().items():
+            if extra <= 0:
+                continue
+            b = balances.get(cid)
+            if b is None or b["expense"]:
+                continue
+            surplus = max(D0, b["paid"] - b["total"])
+            left = max(D0, extra - surplus)
+            if left <= Decimal("0.005"):
+                continue
+            c = q1("""SELECT c.id, c.contract_no, c.tenant_id, c.start_date,
+                             COALESCE(t.name, c.landlord_name, '—') AS party, p.name AS prop, u.unit_no
+                      FROM contracts c LEFT JOIN tenants t ON c.tenant_id = t.id
+                      LEFT JOIN units u ON c.unit_id = u.id LEFT JOIN properties p ON u.property_id = p.id
+                      WHERE c.id=?""", (cid,))
+            if not c:
+                continue
+            sd = parse_date(c["start_date"])
+            rows.append(add_row(c, kind="opening", seq=None,
+                                due_date=(sd - timedelta(days=1)).isoformat() if sd else "",
+                                amount=left, paid=D0, remaining=left, overdue=True,
+                                days_late=max(0, (today - sd).days) if sd else 0,
+                                status="overdue", can_collect=False))
+    else:
+        if start_dt and start_dt <= today:
+            start_s, end_s, today_ = fy["start_date"], fy["end_date"], today_s()
+            life = {(r["contract_id"], r["seq"]): r for r in all_rows if r["contract_type"] != "مصروف"}
+            contract_sql = """SELECT c.id, c.contract_no, c.tenant_id, c.start_date,
+                   COALESCE(t.name, c.landlord_name, '—') AS party, p.name AS prop, u.unit_no,
+                   COALESCE(yo.amount,
+                            COALESCE((SELECT SUM(i.amount) FROM installments i WHERE i.contract_id=c.id AND i.due_date < ?), 0)
+                            - COALESCE((SELECT SUM(p.amount) FROM payments p WHERE p.contract_id=c.id AND COALESCE(p.voided,0)=0 AND p.pay_date < ?), 0)
+                           ) AS opening,
+                   COALESCE((SELECT SUM(i.amount) FROM installments i WHERE i.contract_id=c.id AND i.due_date BETWEEN ? AND ? AND i.due_date < ?), 0) AS due_past,
+                   COALESCE((SELECT SUM(p.amount) FROM payments p WHERE p.contract_id=c.id AND COALESCE(p.voided,0)=0 AND p.pay_date BETWEEN ? AND ? AND p.pay_date <= ?), 0) AS paid_past
+            FROM contracts c
+            LEFT JOIN tenants t ON c.tenant_id = t.id
+            LEFT JOIN units u ON c.unit_id = u.id
+            LEFT JOIN properties p ON u.property_id = p.id
+            LEFT JOIN year_openings yo ON yo.year=? AND yo.contract_id=c.id
+            WHERE c.status != 'ملغي' AND c.contract_type != 'مصروف'
+            ORDER BY c.id"""
+            for c in q(contract_sql, (start_s, start_s, start_s, end_s, today_, start_s, end_s, today_, year)):
+                opening = D(c["opening"])
+                due_past = D(c["due_past"])
+                paid_past = D(c["paid_past"])
+                open_pos = max(D0, opening)
+                available = paid_past + max(D0, -opening)
+                if max(D0, open_pos + due_past - available) <= Decimal("0.005"):
+                    continue
+                rem_avail = available
+                paid_open = min(open_pos, rem_avail)
+                rem_avail -= paid_open
+                open_left = open_pos - paid_open
+                life_first = first_open.get(c["id"])
+                if open_left > Decimal("0.005"):
+                    sd = parse_date(c["start_date"])
+                    rows.append(add_row(c, kind="opening", seq=None,
+                                        due_date=(sd - timedelta(days=1)).isoformat() if sd else "",
+                                        amount=open_left, paid=D0, remaining=open_left, overdue=True,
+                                        days_late=max(0, (today - sd).days) if sd else 0,
+                                        status="overdue", can_collect=False))
+                insts = q("""SELECT seq, due_date, amount FROM installments
+                             WHERE contract_id=? AND due_date BETWEEN ? AND ? AND due_date < ?
+                             ORDER BY due_date, seq""", (c["id"], start_s, end_s, today_))
+                for inst in insts:
+                    amt = D(inst["amount"])
+                    use = min(amt, rem_avail) if rem_avail > 0 else D0
+                    rem_avail -= use
+                    left = amt - use
+                    if left <= Decimal("0.005"):
+                        continue
+                    lr = life.get((c["id"], inst["seq"]))
+                    can = bool(life_first is not None and lr is not None and lr is life_first
+                               and lr["due_date"] == inst["due_date"]
+                               and abs(lr["remaining"] - left) <= Decimal("0.005"))
+                    due_dt = parse_date(inst["due_date"]) or today
+                    rows.append(add_row(c, seq=inst["seq"], due_date=inst["due_date"], amount=amt,
+                                        paid=use, remaining=left, overdue=True,
+                                        days_late=max(0, (today - due_dt).days), status="overdue",
+                                        can_collect=can))
+        for row in all_rows:
+            if row["contract_type"] == "مصروف" or row["remaining"] <= Decimal("0.005"):
+                continue
+            due = row["due_dt"]
+            if due < today or due > horizon:
+                continue
+            if start_dt and due < start_dt:
+                continue
+            if end_dt and due > end_dt:
+                continue
+            first = first_open.get(row["contract_id"])
+            rows.append(add_row(row, overdue=False, days_late=0,
+                                can_collect=bool(first is not None and first is row)))
+    rows.sort(key=lambda r: (r["due_date"] or "9999-12-31", r["contract_id"], r["seq"] or 0,
+                             0 if r["kind"] == "opening" else 1))
+    overdue_rows = [r for r in rows if r["overdue"]]
+    upcoming_rows = [r for r in rows if not r["overdue"]]
+    for r in overdue_rows:
+        r["wa_text"] = reminder_message(r) if r["wa"] else ""
+    overdue_sum = sum((r["remaining"] for r in overdue_rows), D0)
+    opening_total = sum((r["remaining"] for r in overdue_rows if r["kind"] == "opening"), D0)
+    overdue_total = overdue_sum if (year is None or not fy) else year_overdue_total(year)
+    return {
+        "year": year if fy else None, "today": today.isoformat(), "horizon": horizon.isoformat(),
+        "rows": rows,
+        "overdue_total": overdue_total, "overdue_sum": overdue_sum,
+        "upcoming_total": sum((r["remaining"] for r in upcoming_rows), D0),
+        "overdue_count": len(overdue_rows), "upcoming_count": len(upcoming_rows),
+        "opening_total": opening_total, "has_opening": opening_total > Decimal("0.005"),
+    }
+
+def collection_payments(year=None):
+    """Non-voided rent payment records for a reporting period; total equals cash_in."""
+    fy = q1("SELECT * FROM fiscal_years WHERE year=?", (year,)) if year is not None else None
+    if year is not None and not fy:
+        return {"year": year, "rows": [], "total": D0, "period": report_period_text(year)}
+    contacts = _collection_contacts()
+    sql = """SELECT p.id, p.contract_id, p.amount, p.pay_date, p.due_date, p.method, p.receipt_no, p.notes,
+                    c.contract_no, c.tenant_id, COALESCE(t.name, c.landlord_name, '—') AS party,
+                    p2.name AS prop, u.unit_no
+             FROM payments p JOIN contracts c ON p.contract_id = c.id
+             LEFT JOIN tenants t ON c.tenant_id = t.id
+             LEFT JOIN units u ON c.unit_id = u.id
+             LEFT JOIN properties p2 ON u.property_id = p2.id
+             WHERE COALESCE(p.voided,0)=0 AND COALESCE(c.contract_type,'إيراد') != 'مصروف'"""
+    params = []
+    if fy:
+        sql += " AND p.pay_date BETWEEN ? AND ?"
+        params = [fy["start_date"], fy["end_date"]]
+    sql += " ORDER BY p.pay_date DESC, p.id DESC"
+    out = []
+    for r in q(sql, tuple(params)):
+        info = contacts.get(r["contract_id"], {})
+        out.append({
+            "id": r["id"], "contract_id": r["contract_id"], "contract_no": r["contract_no"],
+            "tenant_id": r["tenant_id"], "party": r["party"], "prop": r["prop"], "unit_no": r["unit_no"],
+            "unit": _unit_label(r["prop"], r["unit_no"]), "amount": D(r["amount"]),
+            "pay_date": r["pay_date"], "due_date": r["due_date"], "method": r["method"],
+            "method_label": t_option(r["method"]), "receipt_no": r["receipt_no"], "notes": r["notes"],
+            "wa": info.get("wa", ""),
+        })
+    return {"year": year if fy else None, "rows": out,
+            "total": sum((r["amount"] for r in out), D0),
+            "period": report_period_text(year if fy else None)}
+
+def reminder_message(row, lang=None):
+    """Default WhatsApp reminder text in the UI language, using app currency/date formatting."""
+    key = "wa_reminder_msg"
+    lang = lang or CURRENT_LANG
+    tpl = TRANSLATIONS.get(lang, TRANSLATIONS["ar"]).get(key, TRANSLATIONS["ar"][key])
+    due = row.get("due_date") or ""
+    if row.get("kind") == "opening":
+        due = ""
+    unit = row.get("unit") or _unit_label(row.get("prop"), row.get("unit_no"))
+    party = row.get("party") or "—"
+    amount = fmt_money(D(row.get("remaining") or row.get("amount") or 0))
+    if lang == "ar":
+        if not due:
+            tpl = tpl.replace(" مستحق السداد بتاريخ {due_date}", " مستحق السداد").replace(" was due on {due_date}", "")
+        due_label = due or ""
+    else:
+        if not due:
+            tpl = tpl.replace(", was due on {due_date}", "")
+        due_label = due or ""
+    return (tpl.replace("{party}", party).replace("{unit}", unit)
+               .replace("{contract_no}", str(row.get("contract_no") or "—"))
+               .replace("{amount}", amount).replace("{due_date}", due_label))
+
+def whatsapp_url(number, text):
+    from urllib.parse import quote
+    return f"https://wa.me/{number}?text={quote(text or '')}"
+
+def tenant_wa_usable(tenant):
+    number = tenant_wa_number(tenant)
+    return number if wa_usable(number) else ""
+
+def tenant_account(tenant_id, year=None):
+    """Tenant account page data; balance figures come from scoped_report (statement source)."""
+    tenant = q1("SELECT * FROM tenants WHERE id=?", (tenant_id,))
+    if not tenant:
+        raise ValueError(t("no_data"))
+    fy = q1("SELECT * FROM fiscal_years WHERE year=?", (year,)) if year is not None else None
+    use_year = year if fy else None
+    rep = scoped_report("tenant", tenant_id, use_year)
+    contacts = _collection_contacts()
+    inst_rows = all_installment_rows(tenant_id=tenant_id)
+    first_open = {}
+    for row in inst_rows:
+        if row["contract_type"] == "مصروف" or row["status"] == "paid":
+            continue
+        first_open.setdefault(row["contract_id"], row)
+    carrier_id = tenant_carrier_map().get(tenant_id)
+    balances = contract_balances()
+    extra = standing_carried().get(carrier_id, D0) if carrier_id else D0
+    opening_overdue = D0
+    if carrier_id and extra > 0:
+        b = balances.get(carrier_id)
+        if b is not None and not b["expense"]:
+            surplus = max(D0, b["paid"] - b["total"])
+            opening_overdue = max(D0, extra - surplus)
+    scope_ids = [ln["id"] for ln in rep["lines"]]
+    contracts_out = []
+    for ln in rep["lines"]:
+        contracts_out.append({
+            "id": ln["id"], "contract_no": ln["contract_no"],
+            "contract_type": ln["contract_type"], "type_label": t_type(ln["contract_type"]),
+            "expense": ln["contract_type"] == "مصروف",
+            "status": ln["status"], "status_label": t_status(ln["status"]),
+            "start_date": ln["start_date"], "end_date": ln["end_date"],
+            "prop": ln["prop_name"], "unit_no": ln["unit_no"],
+            "unit": _unit_label(ln["prop_name"], ln["unit_no"]),
+            "net": ln["net"], "vat": ln["vat"], "total": ln["total"],
+            "paid": ln["paid"], "remaining": ln["remaining"],
+            "credit": ln["credit"], "overdue": ln["overdue"],
+            "carried": ln["carried"],
+        })
+    installments = []
+    for r in inst_rows:
+        info = contacts.get(r["contract_id"], {})
+        installments.append({
+            "contract_id": r["contract_id"], "contract_no": r["contract_no"],
+            "contract_type": r["contract_type"], "expense": r["contract_type"] == "مصروف",
+            "prop": r["prop"], "unit_no": r["unit_no"],
+            "unit": _unit_label(r["prop"], r["unit_no"]),
+            "seq": r["seq"], "due_date": r["due_date"], "amount": r["amount"],
+            "paid": r["paid"], "remaining": r["remaining"], "status": r["status"],
+            "overdue": r["status"] == "overdue", "days_late": r["days_late"],
+            "can_collect": bool(first_open.get(r["contract_id"]) is r),
+            "wa": info.get("wa", ""),
+            "wa_text": reminder_message({**r, "party": tenant["name"]}) if (r["status"] != "paid" and info.get("wa")) else "",
+        })
+    pays = []
+    for r in q("""SELECT p.id, p.contract_id, p.amount, p.pay_date, p.due_date, p.method, p.receipt_no,
+                         p.notes, COALESCE(p.voided,0) AS voided, p.void_reason, p.created_at,
+                         c.contract_no, COALESCE(t.name, c.landlord_name, '—') AS party,
+                         p2.name AS prop, u.unit_no
+                  FROM payments p JOIN contracts c ON p.contract_id = c.id
+                  LEFT JOIN tenants t ON c.tenant_id = t.id
+                  LEFT JOIN units u ON c.unit_id = u.id
+                  LEFT JOIN properties p2 ON u.property_id = p2.id
+                  WHERE c.tenant_id=? ORDER BY p.pay_date, p.id""", (tenant_id,)):
+        if r["contract_id"] not in scope_ids:
+            continue
+        info = contacts.get(r["contract_id"], {})
+        pays.append({
+            "id": r["id"], "contract_id": r["contract_id"], "contract_no": r["contract_no"],
+            "unit": _unit_label(r["prop"], r["unit_no"]), "amount": D(r["amount"]),
+            "pay_date": r["pay_date"], "due_date": r["due_date"], "method": r["method"],
+            "method_label": t_option(r["method"]), "receipt_no": r["receipt_no"],
+            "notes": r["notes"], "voided": bool(r["voided"]), "void_reason": r["void_reason"],
+            "created_at": r["created_at"], "wa": info.get("wa", ""),
+        })
+    number = tenant_wa_usable(tenant)
+    opening_bal = D(tenant["opening_balance"]) if tenant["opening_balance"] not in (None, "") else D0
+    carrier_ln = next((ln for ln in contracts_out if ln["id"] == carrier_id), None)
+    opening_wa_text = ""
+    if number and opening_overdue > Decimal("0.005"):
+        opening_wa_text = reminder_message({
+            "kind": "opening", "party": tenant["name"], "contract_no": carrier_ln["contract_no"] if carrier_ln else "",
+            "unit": carrier_ln["unit"] if carrier_ln else "", "prop": carrier_ln["prop"] if carrier_ln else "",
+            "unit_no": carrier_ln["unit_no"] if carrier_ln else "", "remaining": opening_overdue,
+        })
+    return {
+        "tenant_id": tenant_id, "name": tenant["name"] or "—",
+        "phone": tenant["phone"] or tenant["rep_phone"] or "",
+        "wa": number, "wa_usable": bool(number),
+        "opening_balance": opening_bal, "has_opening": abs(opening_bal) >= Decimal("0.005"),
+        "opening_overdue": opening_overdue, "opening_wa_text": opening_wa_text,
+        "carrier_contract_id": carrier_id if extra > 0 or opening_bal > 0 else None,
+        "year": use_year, "period": report_period_text(use_year),
+        "has_period": rep["has_period"],
+        "balance": {"total": rep["total"], "paid": rep["paid"], "remaining": rep["remaining"],
+                    "credit": rep["credit"], "overdue": rep["overdue"],
+                    "carried": rep["carried"], "standing": rep["standing"]},
+        "contracts": contracts_out, "installments": installments, "payments": pays,
+    }
 
 def report_period(year=None, start_s=None, end_s=None):
     """Fiscal-year window, unless explicit from/to dates are given."""
@@ -1491,7 +1930,8 @@ def contract_balances(with_carried=False):
             b["remaining"] = max(D0, due - b["paid"])
             b["credit"] = max(D0, b["paid"] - due)
             if extra > 0:
-                b["overdue"] += extra
+                surplus = max(D0, b["paid"] - b["total"])
+                b["overdue"] += max(D0, extra - surplus)
     return out
 
 def standing_overdue():
@@ -2770,11 +3210,13 @@ def save_contract_record(d, user_id, cid=None, renewed_from=None):
     return cid
 
 def collection_payment_amount(value):
-    return pm(str(value).translate(str.maketrans("٫٬", ".,")))
+    txt = str(value if value not in (None, "") else "0").translate(_DIGIT_TRANS)
+    txt = txt.replace("\u00a0", "").replace(" ", "")
+    return pm(txt)
 
 
 def save_payment_record(d, user_id, pid=None, *, installment_seq=None, expected_remaining=None):
-    amount = pm(d["amount"]) if installment_seq is None else collection_payment_amount(d["amount"])
+    amount = collection_payment_amount(d["amount"])
     if not 0 < amount < float("inf"): raise ValueError(t("amount_positive"))
     pay_s = norm_date(d["pay_date"]); due_s = norm_date(d["due_date"]) if d["due_date"] else ""
     if not pay_s: raise ValueError(t("invalid_date"))

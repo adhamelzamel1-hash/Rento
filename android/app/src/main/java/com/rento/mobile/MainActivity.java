@@ -7,11 +7,14 @@ import android.content.SharedPreferences;
 import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
+import android.view.View;
+import android.view.ViewGroup;
 import android.webkit.CookieManager;
 import android.webkit.DownloadListener;
 import android.webkit.JavascriptInterface;
@@ -19,6 +22,7 @@ import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.FrameLayout;
 import android.widget.Toast;
 
 import androidx.biometric.BiometricManager;
@@ -50,7 +54,7 @@ import java.util.regex.Pattern;
 
 public class MainActivity extends FragmentActivity {
     private static final String TAG = "Rento";
-    private static final int PORT = 8765;
+    private static final int PORT = BuildConfig.PORT;
     private static final String PREFS = "rento_lock";
     private static final String KEY_DEVICE = "device_key";
 
@@ -68,8 +72,15 @@ public class MainActivity extends FragmentActivity {
 
         WebView.setWebContentsDebuggingEnabled(true);
         web = new WebView(this);
-        setContentView(web);
+        setContentView(web, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         web.setBackgroundColor(0xFFF1F5F9);
+        web.setFocusable(true);
+        web.setFocusableInTouchMode(true);
+        web.requestFocus();
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            web.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
+        }
         getWindow().getAttributes().layoutInDisplayCutoutMode =
                 android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
         WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
@@ -78,7 +89,9 @@ public class MainActivity extends FragmentActivity {
             Insets bars = insets.getInsets(WindowInsetsCompat.Type.systemBars()
                     | WindowInsetsCompat.Type.displayCutout());
             Insets ime = insets.getInsets(WindowInsetsCompat.Type.ime());
-            v.setPadding(bars.left, bars.top, bars.right, Math.max(bars.bottom, ime.bottom));
+            ViewGroup.MarginLayoutParams lp = (ViewGroup.MarginLayoutParams) v.getLayoutParams();
+            lp.setMargins(bars.left, bars.top, bars.right, Math.max(bars.bottom, ime.bottom));
+            v.setLayoutParams(lp);
             return insets;
         });
 
@@ -88,6 +101,7 @@ public class MainActivity extends FragmentActivity {
         ws.setMediaPlaybackRequiresUserGesture(false);
         ws.setAllowFileAccess(false);
         ws.setSupportZoom(false);
+        ws.setSaveFormData(false);
         web.setWebViewClient(new WebViewClient() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
@@ -130,7 +144,8 @@ public class MainActivity extends FragmentActivity {
                 try {
                     Python.getInstance().getModule("mobile_boot")
                             .callAttr("start", dbPath, webRoot.getAbsolutePath(),
-                                    exportRoot.getAbsolutePath(), PORT);
+                                    exportRoot.getAbsolutePath(), PORT,
+                                    BuildConfig.COLLECTION_TEST);
                     ui.post(() -> web.loadUrl("http://127.0.0.1:" + PORT + "/"));
                 } catch (Throwable t) {
                     Log.e(TAG, "python server failed", t);
