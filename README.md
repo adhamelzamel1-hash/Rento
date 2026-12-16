@@ -101,6 +101,7 @@ An Arabic/English property-management app for Windows and Android sharing one ac
 | 3.9 | أندرويد | المزامنة السحابية تتذكر رابط المشروع والمفتاح والبريد، وكلمة المرور محفوظة مشفّرة بمفتاح الجهاز (Android Keystore) |
 | 4.0 | أندرويد | سؤال «مزامنة وخروج» عند مغادرة التطبيق، وتجديد عدة عقود بتحديد أي بطاقات، وإصلاح أزرار التأكيد (تجديد/حذف/سبب الإلغاء) التي كانت لا تنفّذ، ولقطات وشرح إعداد Supabase في README |
 | 4.0 | ويندوز | تجديد عدة عقود بتحديد أكثر من سطر في شاشة العقود (Ctrl أو Shift)، مع رسالة تأكيد وملخص للنتيجة، ولقطات سطح المكتب في README |
+| 4.1 | ويندوز وأندرويد | لوحة تحصيل يومية مع تفاصيل الإيجارات المحصّلة والمتأخرة والمستحقة خلال ٧ أيام والمطلوبة للمتابعة، حساب المستأجر بالرصيد والعقود والسجل، تسجيل دفعات سريع مع الدفعات الجزئية ومنع التكرار، معاينة تذكير واتساب، تقسيم الصلاحيات وتقوية أمان أندرويد، معالجة تعارضات المزامنة، ومستحقات المالكين وكشوفهم |
 
 مصدر نسخ سطح المكتب الأصلية (قبل 3.0) محفوظ في `Rento-Desktop-History.zip`. ملفات APK المنشورة متاحة من صفحة **Releases**. نسخة سطح المكتب 3.0 متاحة أيضًا كإصدار.
 
@@ -194,6 +195,7 @@ Sync is optional. These steps are done once per project:
 | 3.9 | Android | Cloud sync remembers project URL, key and e-mail; password stored encrypted with the device key (Android Keystore) |
 | 4.0 | Android | "Sync and leave" prompt on exit, multi-select bulk contract renewal, fixed confirm buttons (renew/delete/void reason) that silently did nothing, and demo screenshots plus Supabase setup guide in the README |
 | 4.0 | Windows | Renew multiple contracts by selecting several rows with Ctrl or Shift on the Contracts page, with a confirmation and a result summary; desktop screenshots in the README |
+| 4.1 | Windows & Android | Daily collection dashboard with rent collected, overdue, due within 7 days and needs-follow-up drill-downs; tenant account page with balance, contracts and timeline; fast payment recording with partial payments, duplicate/stale guards and WhatsApp reminder preview; role-based authorization and Android hardening; sync conflict handling; owner statements and payouts |
 
 Source of the original desktop releases (pre-3.0) is kept in `Rento-Desktop-History.zip`. Published APKs are available on the **Releases** page. Desktop version 3.0 is also available as a release.
 

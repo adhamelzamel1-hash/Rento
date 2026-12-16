@@ -285,6 +285,7 @@ class Handler(BaseHTTPRequestHandler):
             self._json(svc.dashboard(year))
             return
         if path == "/api/collection/payments" and method == "GET":
+            self._require_page(user, "payments")
             raw = query.get("year", [None])[0]
             year = "ALL" if raw == "all" else _int(raw)
             self._json(svc.collection_payments(year))

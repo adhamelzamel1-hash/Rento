@@ -3,20 +3,17 @@ plugins {
     id 'com.chaquo.python'
 }
 
-def collectionTest = (project.findProperty("collectionTest") ?: "false").toString().toBoolean()
-
 android {
     namespace 'com.rento.mobile'
     compileSdk 35
 
     defaultConfig {
-        applicationId collectionTest ? "com.rento.mobile.collectionstest" : "com.rento.mobile"
+        applicationId "com.rento.mobile"
         minSdk 24
         targetSdk 35
-        versionCode 40
-        versionName collectionTest ? "4.1-test" : "4.1"
-        buildConfigField "int", "PORT", collectionTest ? "8766" : "8765"
-        buildConfigField "boolean", "COLLECTION_TEST", collectionTest ? "true" : "false"
+        versionCode 41
+        versionName "4.1"
+        buildConfigField "int", "PORT", "8765"
         ndkVersion "28.2.13676358"
         ndk {
             abiFilters "arm64-v8a"
@@ -36,7 +33,6 @@ android {
         release {
             minifyEnabled false
             signingConfig signingConfigs.debug
-            if (collectionTest) debuggable true
         }
     }
 

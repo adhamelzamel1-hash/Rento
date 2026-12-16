@@ -37,7 +37,6 @@ except ImportError:
 
 
 APP_VERSION = "4.1-android"
-TEST_BUILD = False
 UPDATE_REPO = "adhamelzamel1-hash/Rento"
 UPDATE_API = f"https://api.github.com/repos/{UPDATE_REPO}/releases?per_page=30"
 
@@ -56,8 +55,6 @@ def _version_tuple(text):
 
 def update_check():
     import urllib.request
-    if TEST_BUILD:
-        return {"current": APP_VERSION, "latest": None, "available": False, "test_build": True}
     current = _version_tuple(APP_VERSION)
     try:
         req = urllib.request.Request(UPDATE_API, headers={

@@ -147,8 +147,7 @@ public class MainActivity extends FragmentActivity {
                 try {
                     Python.getInstance().getModule("mobile_boot")
                             .callAttr("start", dbPath, webRoot.getAbsolutePath(),
-                                    exportRoot.getAbsolutePath(), PORT,
-                                    BuildConfig.COLLECTION_TEST);
+                                    exportRoot.getAbsolutePath(), PORT);
                     ui.post(() -> web.loadUrl("http://127.0.0.1:" + PORT + "/"));
                 } catch (Throwable t) {
                     Log.e(TAG, "python server failed", t);
