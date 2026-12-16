@@ -61,87 +61,66 @@ CURRENT_CURRENCY = "SAR"
 CURRENT_FONT_SIZE = "Medium"
 CURRENT_THEME = "midnight"
 
-THEMES = {
-    "midnight": {
-        "name_ar": "منتصف الليل (داكن حديث)", "name_en": "Midnight Dark",
-        "base": "#0B1120", "panel": "#0F172A", "bg": "#090D16", "card": "#1E293B",
-        "card_border": "#334155", "card_hover": "#26354A",
-        "input": "#141E33", "input_border": "#2E3F5B", "border": "#1E293B",
-        "btn2": "#334155", "btn2_hover": "#475569",
-        "text": "#F8FAFC", "text2": "#E2E8F0", "muted": "#94A3B8",
-        "accent": "#3B82F6", "accent_hover": "#2563EB", "accent_soft": "#60A5FA",
-        "accent_glow": "#1E3A8A",
-        "cyan": "#06B6D4", "cyan_hover": "#0891B2",
-        "sidebar_hover": "#1E293B", "sidebar_hover_fg": "#38BDF8",
-        "sidebar_active": "#1D4ED8", "sidebar_active_fg": "#FFFFFF",
-        "sidebar_group": "#64748B",
-    },
-    "emerald": {
-        "name_ar": "زمردي داكن (فاخر)", "name_en": "Emerald Modern",
-        "base": "#03150F", "panel": "#062319", "bg": "#041711", "card": "#0D3326",
-        "card_border": "#164E3B", "card_hover": "#134231",
-        "input": "#082B1F", "input_border": "#195C46", "border": "#0F3D2E",
-        "btn2": "#164E3B", "btn2_hover": "#1D6A50",
-        "text": "#ECFDF5", "text2": "#D1FAE5", "muted": "#8FB3A7",
-        "accent": "#10B981", "accent_hover": "#059669", "accent_soft": "#6EE7B7",
-        "accent_glow": "#064E3B",
-        "cyan": "#06B6D4", "cyan_hover": "#0891B2",
-        "sidebar_hover": "#0F3D2E", "sidebar_hover_fg": "#6EE7B7",
-        "sidebar_active": "#059669", "sidebar_active_fg": "#FFFFFF",
-        "sidebar_group": "#5C8C7B",
-    },
-    "purple": {
-        "name_ar": "بنفسجي داكن (أنيق)", "name_en": "Purple Modern",
-        "base": "#0E0720", "panel": "#170C33", "bg": "#0A0517", "card": "#24144D",
-        "card_border": "#432882", "card_hover": "#311B68",
-        "input": "#1C0F3D", "input_border": "#5533A3", "border": "#2E1A5B",
-        "btn2": "#432882", "btn2_hover": "#5936AA",
-        "text": "#FAF5FF", "text2": "#EDE9FE", "muted": "#AB9BC4",
-        "accent": "#8B5CF6", "accent_hover": "#7C3AED", "accent_soft": "#C4B5FD",
-        "accent_glow": "#581C87",
-        "cyan": "#06B6D4", "cyan_hover": "#0891B2",
-        "sidebar_hover": "#2E1A5B", "sidebar_hover_fg": "#C4B5FD",
-        "sidebar_active": "#7C3AED", "sidebar_active_fg": "#FFFFFF",
-        "sidebar_group": "#8870B2",
-    },
-    "light": {
-        "name_ar": "فاتح حديث (نهاري)", "name_en": "Light Clean",
-        "base": "#FFFFFF", "panel": "#F8FAFC", "bg": "#F1F5F9", "card": "#FFFFFF",
-        "card_border": "#CBD5E1", "card_hover": "#F8FAFC",
-        "input": "#F8FAFC", "input_border": "#CBD5E1", "border": "#E2E8F0",
-        "btn2": "#E2E8F0", "btn2_hover": "#CBD5E1",
-        "text": "#0F172A", "text2": "#1E293B", "muted": "#64748B",
-        "accent": "#2563EB", "accent_hover": "#1D4ED8", "accent_soft": "#3B82F6",
-        "accent_glow": "#DBEAFE",
-        "cyan": "#0891B2", "cyan_hover": "#0E7490",
-        "sidebar_hover": "#E2E8F0", "sidebar_hover_fg": "#0F172A",
-        "sidebar_active": "#2563EB", "sidebar_active_fg": "#FFFFFF",
-        "sidebar_group": "#94A3B8",
-    },
+_RENTO_LIGHT = {
+    "name_ar": "رينتو (فاتح)", "name_en": "Rento (Light)",
+    "base": "#0F1E3D", "panel": "#FFFFFF", "bg": "#F4F6F9", "card": "#FFFFFF",
+    "card_border": "#E2E8F0", "card_hover": "#F8FAFC",
+    "input": "#FFFFFF", "input_border": "#CBD5E1", "border": "#E2E8F0",
+    "btn2": "#FFFFFF", "btn2_hover": "#F1F5F9",
+    "text": "#0F172A", "text2": "#1E293B", "muted": "#64748B",
+    "accent": "#0F1E3D", "accent_hover": "#1B2F5B", "accent_soft": "#1B2F5B",
+    "accent_glow": "#E8EEF7",
+    "cyan": "#0F1E3D", "cyan_hover": "#1B2F5B",
+    "navy": "#0F1E3D", "navy_soft": "#1B2F5B", "gold": "#C9A227", "gold_soft": "#E6C766",
+    "sidebar_bg": "#0F1E3D", "sidebar_fg": "#CBD5E1", "sidebar_group": "#94A3B8",
+    "sidebar_hover": "#16294F", "sidebar_hover_fg": "#FFFFFF",
+    "sidebar_active": "#1B2F5B", "sidebar_active_fg": "#FFFFFF",
+    "sidebar_bar": "#C9A227", "logo_fg": "#FFFFFF",
+    "topbar_bg": "#FFFFFF", "topbar_border": "#E2E8F0",
+    "success": "#15803D", "warning": "#B45309", "danger": "#B91C1C",
+    "table_head_bg": "#EEF2F7", "table_head_fg": "#0F1E3D",
+    "table_zebra": "#F8FAFC", "table_sel_bg": "#E8EEF7", "table_sel_fg": "#0F1E3D",
+    "table_hover": "#F1F5F9",
+    "pill_success_bg": "#DCFCE7", "pill_success_fg": "#15803D",
+    "pill_danger_bg": "#FEE2E2", "pill_danger_fg": "#B91C1C",
+    "pill_warn_bg": "#FEF3C7", "pill_warn_fg": "#B45309",
+    "pill_muted_bg": "#E2E8F0", "pill_muted_fg": "#64748B",
+    "is_dark": False,
 }
-THEMES["studio"] = THEMES["midnight"].copy()
-THEMES["midnight"] = {
-    **THEMES["light"],
-    "name_ar": "رينتو (أخضر فاتح)", "name_en": "Rento (Light Green)",
-    "base": "#123732", "panel": "#FFFFFF", "bg": "#EEF3F0",
-    "card": "#FFFFFF", "card_border": "#D6E2DC", "card_hover": "#F2F7F4",
-    "input": "#F1F6F3", "input_border": "#C7D9D0", "border": "#D6E2DC",
-    "btn2": "#E6F0EA", "btn2_hover": "#D5E7DC",
-    "text": "#152D27", "text2": "#29453B", "muted": "#50695E",
-    "accent": "#146751", "accent_hover": "#104E3E", "accent_soft": "#12624D",
-    "accent_glow": "#DDF0E6", "cyan": "#13766F", "cyan_hover": "#105F5A",
-    "sidebar_hover": "#E6F0EA", "sidebar_hover_fg": "#174C3D",
-    "sidebar_active": "#146751", "sidebar_active_fg": "#FFFFFF",
+_RENTO_DARK = {
+    "name_ar": "رينتو (داكن)", "name_en": "Rento (Dark)",
+    "base": "#0A1730", "panel": "#111C30", "bg": "#0B1220", "card": "#111C30",
+    "card_border": "#1E2A44", "card_hover": "#16233D",
+    "input": "#16233D", "input_border": "#24365A", "border": "#1E2A44",
+    "btn2": "#1A2942", "btn2_hover": "#24365A",
+    "text": "#E6EDF7", "text2": "#CBD5E1", "muted": "#94A3B8",
+    "accent": "#1B2F5B", "accent_hover": "#24407A", "accent_soft": "#E6C766",
+    "accent_glow": "#1B2F5B",
+    "cyan": "#1B2F5B", "cyan_hover": "#24407A",
+    "navy": "#0F1E3D", "navy_soft": "#1B2F5B", "gold": "#C9A227", "gold_soft": "#E6C766",
+    "sidebar_bg": "#0A1730", "sidebar_fg": "#CBD5E1", "sidebar_group": "#7C8BA3",
+    "sidebar_hover": "#12264A", "sidebar_hover_fg": "#FFFFFF",
+    "sidebar_active": "#1B2F5B", "sidebar_active_fg": "#FFFFFF",
+    "sidebar_bar": "#C9A227", "logo_fg": "#FFFFFF",
+    "topbar_bg": "#111C30", "topbar_border": "#1E2A44",
+    "success": "#4ADE80", "warning": "#FBBF24", "danger": "#F87171",
+    "table_head_bg": "#17243D", "table_head_fg": "#E6EDF7",
+    "table_zebra": "#0E182A", "table_sel_bg": "#1E3560", "table_sel_fg": "#FFFFFF",
+    "table_hover": "#16233D",
+    "pill_success_bg": "#123524", "pill_success_fg": "#4ADE80",
+    "pill_danger_bg": "#3A1717", "pill_danger_fg": "#F87171",
+    "pill_warn_bg": "#3A2A10", "pill_warn_fg": "#FBBF24",
+    "pill_muted_bg": "#1E2A44", "pill_muted_fg": "#94A3B8",
+    "is_dark": True,
+}
+THEMES = {
+    "midnight": dict(_RENTO_LIGHT),
+    "dark": dict(_RENTO_DARK),
 }
 NAVY = "#0F1E3D"
 NAVY_SOFT = "#1B2F5B"
 GOLD = "#C9A227"
 GOLD_SOFT = "#E6C766"
-for _theme in THEMES.values():
-    _theme.setdefault("navy", NAVY)
-    _theme.setdefault("navy_soft", NAVY_SOFT)
-    _theme.setdefault("gold", GOLD)
-    _theme.setdefault("gold_soft", GOLD_SOFT)
 TH = THEMES[CURRENT_THEME]
 
 def theme_label(key=None):
@@ -150,9 +129,11 @@ def theme_label(key=None):
 
 def theme_from_label(label):
     legacy = {"منتصف الليل": "midnight", "Midnight": "midnight",
-              "زمردي داكن": "emerald", "Emerald": "emerald",
-              "بنفسجي داكن": "purple", "Purple": "purple",
-              "فاتح": "light", "Light": "light"}
+              "زمردي داكن": "dark", "Emerald": "dark",
+              "بنفسجي داكن": "dark", "Purple": "dark",
+              "فاتح": "midnight", "Light": "midnight", "light": "midnight",
+              "studio": "dark", "emerald": "dark", "purple": "dark",
+              "فاتح حديث (نهاري)": "midnight", "Light Clean": "midnight"}
     if label in legacy: return legacy[label]
     for key, th in THEMES.items():
         if label in (th["name_ar"], th["name_en"], key):
@@ -1004,6 +985,50 @@ TRANSLATIONS["en"].update({
     "kpi_payments_count": "Payments", "kpi_collected_total": "Total collected", "kpi_voided_count": "Voided payments",
     "kpi_tickets_total": "Total tickets", "kpi_tickets_open": "Open / In progress", "kpi_tickets_closed": "Closed",
     "kpi_users_total": "Total users", "kpi_users_active": "Active users",
+})
+TRANSLATIONS["ar"].update({
+    "group_main": "الرئيسية", "group_properties": "العقارات", "group_finance": "المالية", "group_system": "النظام",
+    "empty_state": "لا توجد بيانات بعد", "selected_count": "تم تحديد %s",
+    "sync_online": "متصل", "sync_offline": "غير متصل", "syncing": "جاري المزامنة...",
+    "dark_mode": "الوضع الداكن", "light_mode": "الوضع الفاتح",
+    "expenses_paid": "مدفوعات المصروفات", "view_payments": "عرض الدفعات",
+    "installment_unit": "قسط", "net_after_expenses": "بعد خصم المصروفات",
+    "kpi_owners_total": "إجمالي الملاك", "kpi_owners_properties": "عقارات مرتبطة",
+    "kpi_owners_pending": "صافي مستحق للصرف",
+    "owner_properties": "العقارات", "owner_pending": "مستحق الصرف",
+    "export_pdf": "تصدير PDF", "payout_history": "سجل الصرفيات",
+    "total_deductions": "إجمالي الخصومات", "owner_add": "إضافة مالك", "owner_edit": "تعديل مالك",
+    "owner_payout_recorded": "تم تسجيل الصرفية بنجاح", "owner_delete_confirm": "هل تريد حذف هذا المالك؟",
+    "owner_statement_hint": "اختر الشهر لعرض المحصّل والعمولة والصافي المستحق للمالك.",
+    "mark_paid_confirm": "تأكيد صرف هذه الصرفية؟", "payout_delete_confirm": "حذف هذه الصرفية؟",
+    "no_payouts": "لا توجد صرفيات مسجلة", "deduction_note": "خصم",
+    "form_required_hint": "الحقول المعلّمة بـ * مطلوبة",
+    "by_property": "حسب العقار", "payouts_recorded": "الصرفيات المسجلة",
+    "close": "إغلاق", "number_invalid": "أدخل رقمًا صحيحًا",
+    "more_rows": "+{n} أخرى",
+    "select_row_hint": "اختر صفًا من الجدول لعرض التفاصيل",
+})
+TRANSLATIONS["en"].update({
+    "group_main": "Main", "group_properties": "Properties", "group_finance": "Finance", "group_system": "System",
+    "empty_state": "No data yet", "selected_count": "%s selected",
+    "sync_online": "Online", "sync_offline": "Offline", "syncing": "Syncing...",
+    "dark_mode": "Dark mode", "light_mode": "Light mode",
+    "expenses_paid": "Expenses paid", "view_payments": "View payments",
+    "installment_unit": "items", "net_after_expenses": "After expenses",
+    "kpi_owners_total": "Total owners", "kpi_owners_properties": "Linked properties",
+    "kpi_owners_pending": "Net pending payout",
+    "owner_properties": "Properties", "owner_pending": "Pending payout",
+    "export_pdf": "Export PDF", "payout_history": "Payout history",
+    "total_deductions": "Total deductions", "owner_add": "Add owner", "owner_edit": "Edit owner",
+    "owner_payout_recorded": "Payout recorded successfully", "owner_delete_confirm": "Delete this owner?",
+    "owner_statement_hint": "Pick a month to see collected rent, commission and net payable to the owner.",
+    "mark_paid_confirm": "Mark this payout as paid?", "payout_delete_confirm": "Delete this payout?",
+    "no_payouts": "No payouts recorded", "deduction_note": "Deduction",
+    "form_required_hint": "Fields marked * are required",
+    "by_property": "By property", "payouts_recorded": "Recorded payouts",
+    "close": "Close", "number_invalid": "Enter a valid number",
+    "more_rows": "+{n} more",
+    "select_row_hint": "Select a row in the table to see details",
 })
 
 def t(key): return TRANSLATIONS.get(CURRENT_LANG, TRANSLATIONS["ar"]).get(key, key)

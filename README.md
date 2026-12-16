@@ -39,21 +39,18 @@ An Arabic/English property-management app for Windows and Android sharing one ac
 
 ### نسخة سطح المكتب · Desktop (Windows)
 
+> لقطات من نسخة 4.2.0 بالتصميم الجديد (شريط جانبي + وضع ليلي).
+>
+> Screenshots of 4.2.0 with the new design (sidebar navigation + dark mode).
+
 <table>
   <tr>
-    <td align="center"><img src="docs/screenshots/pc-02-dashboard.png" width="420" alt="لوحة التحكم Dashboard"><br>لوحة التحكم · Dashboard</td>
-    <td align="center"><img src="docs/screenshots/pc-03-contracts.png" width="420" alt="العقود وتجديد عدة عقود Contracts"><br>العقود وتحديد عدة عقود · Contracts</td>
+    <td align="center"><img src="docs/screenshots/pc-01-dashboard.png" width="420" alt="لوحة التحكم Dashboard"><br>لوحة التحكم · Dashboard</td>
+    <td align="center"><img src="docs/screenshots/pc-02-contracts.png" width="420" alt="العقود وتحديد عدة عقود Contracts"><br>العقود وتحديد عدة عقود · Contracts</td>
   </tr>
   <tr>
-    <td align="center"><img src="docs/screenshots/pc-04-payments.png" width="420" alt="المدفوعات Payments"><br>المدفوعات · Payments</td>
-    <td align="center"><img src="docs/screenshots/pc-06-settings.png" width="420" alt="الإعدادات Settings"><br>الإعدادات · Settings</td>
-  </tr>
-  <tr>
-    <td align="center"><img src="docs/screenshots/pc-01-login.png" width="420" alt="تسجيل الدخول Login"><br>تسجيل الدخول · Login</td>
-    <td align="center"><img src="docs/screenshots/pc-05-reports.png" width="420" alt="التقارير Reports"><br>التقارير · Reports</td>
-  </tr>
-  <tr>
-    <td colspan="2" align="center"><img src="docs/screenshots/pc-07-update.png" width="420" alt="تحديث التطبيق App update"><br>التحديث من داخل التطبيق · In-app update</td>
+    <td align="center"><img src="docs/screenshots/pc-03-owners.png" width="420" alt="الملاك والصرفيات Owners"><br>الملاك والصرفيات · Owners</td>
+    <td align="center"><img src="docs/screenshots/pc-04-dark.png" width="420" alt="الوضع الليلي Dark mode"><br>الوضع الليلي · Dark mode</td>
   </tr>
 </table>
 
@@ -71,6 +68,7 @@ An Arabic/English property-management app for Windows and Android sharing one ac
 - **الملاك والصرفيات**: اربط كل عقار بمالك ونسبة عمولة، وكشف شهري بالمحصل فعليًا ناقص العمولة وخصومات يدوية، مع تسجيل الصرفية (نقدي/تحويل/شيك) وكشف PDF للمالك.
 - على أندرويد: دخول بكلمة المرور فقط، فتح بالبصمة، ملء الشاشة، مشاركة التقارير عبر واتساب، أزرار اتصال وواتساب من كارت المستأجر، تحديث التطبيق من داخل الإعدادات، وعند الخروج يسألك: **مزامنة وخروج أم خروج بدون مزامنة**.
 - **تحديث من داخل التطبيق على المنصتين**: ويندوز وأندرويد يتحققان من أحدث إصدار على GitHub وينزّلانه ويثبّتانه بزر واحد من شاشة الإعدادات.
+- **الجديد في 4.2.0 (ويندوز)**: تصميم جديد بالكامل — شريط جانبي أيمن (يسار في الإنجليزية) بلون كحلي مع مجموعات وصلاحيات حسب الدور، وشريط علوي نحيف يعرض عنوان الصفحة مرة واحدة والتاريخ واليوم الهجري ومؤشر المزامنة والوضع الليلي وملء الشاشة والمستخدم؛ لوحة تحكم بأربع بطاقات مؤشرات (المحصّل، المتأخر، المستحق خلال ٧ أيام، الصافي) وعمودين «مطلوب متابعتها» (حتى ٨ صفوف) و«عقود تنتهي قريبًا» مع بطاقات الإيرادات والمصروفات والإشغال؛ جداول موحّدة برؤوس كحلية وصفوف مخططة وتحديد كحلي فاتح ونقاط حالة ملوّنة (● نشط/متأخر/مستحق اليوم) وخيارات بحث وفلاتر وعدّاد التحديد وحالات فراغ واضحة؛ نماذج بعمودين مع أخطاء تحقق حمراء أسفل الحقول؛ وضع ليلي كامل يُحفظ في الإعدادات؛ صفحة **الملاك والصرفيات** (بيانات المالك، كشف شهري، تسجيل صرفية، سجل الصرفيات، تصدير PDF) للمدير والمحاسب والمسؤول
 - **الجديد في 4.1.4 (ويندوز)**: شريط تنقل واحد بسيط في الأعلى (لوحة التحكم، العقارات، المستأجرون، العقود، المدفوعات، التقارير) مع قائمة «المزيد ▾» لباقي الصفحات (الوحدات، الرصيد المباشر، الأقساط، السنوات المالية، التذاكر، الإعدادات، المزامنة السحابية، سجل العمليات، المستخدمون) — أزلنا الصف الثاني من الأزرار فصار لكل جدول مساحة أطول، وأضفنا بطاقات ملخص صغيرة ملوّنة أعلى كل جدول (عدد الوحدات المؤجرة/الشاغرة، إجمالي العقود، إجمالي المحصّل، التذاكر المفتوحة… إلخ) وكل جدول يملأ النافذة بالتمرير الخاص به.
 - **إصلاح في 4.1.3 (ويندوز)**: صفحة الإعدادات كانت تتوقف عند زر النسخ الاحتياطي فلا يظهر استعادة النسخة ولا الختم والتوقيع ولا زر التطبيق ولا زر التحديث؛ كما أصبحت لوحة التحكم قابلة للتمرير فتظهر «حالة الوحدات (إشغال)» وكل الأقسام أسفلها.
 - **الجديد والإصلاح في 4.1.2**: التنقل بين صفحات تطبيق أندرويد بالسحب يمينًا ويسارًا بحركة انسيابية (الصفحة تتبع إصبعك مع انتقال ناعم ومؤشر متحرك في شريط التنقل)؛ وإصلاح خطأ «Failed to load Python DLL … python313.dll» بعد التحديث التلقائي من داخل التطبيق على ويندوز (التطبيق المُعاد تشغيله الآن يبدأ ببيئة نظيفة).
@@ -102,6 +100,7 @@ An Arabic/English property-management app for Windows and Android sharing one ac
 
 | الإصدار | المنصة | أبرز التغييرات |
 | --- | --- | --- |
+| 4.2.0 | ويندوز | إعادة تصميم الواجهة: شريط جانبي أيمن قابل للتصفية حسب الصلاحية، شريط علوي نحيف بعنوان واحد ومؤشر مزامنة ومفتاح الوضع الليلي، لوحة تحكم بأربع بطاقات وعمودين للمتابعة والعقود المنتهية، جداول وتولبار ونماذج ومواضع فراغ موحّدة بنظام ألوان كحلي/ذهبي ونقاط حالة دلالية، ووضع ليلي يُحفظ تلقائيًا، وصفحة الملاك والصرفيات مع كشف شهري وتصدير PDF |
 | 1.0 | ويندوز | النسخة الأصلية: عقارات، مستأجرون، عقود، مدفوعات، سنوات مالية، تصدير تقارير |
 | 2.7 | ويندوز | لوحة تحصيلات، بحث وفرز، جداول أوضح بالعربية والإنجليزية |
 | 3.0 | ويندوز | شاشة دخول مستقلة، تنقل أفقي، نماذج بعمودين، تبويبات تقارير، أشرطة إشغال العقارات |
@@ -179,6 +178,7 @@ gradle assembleDebug
 - **Owners & payouts**: link each property to an owner with a commission %, monthly statement of actual collections minus commission and manual deductions, payout recording (cash/transfer/cheque) and an owner statement PDF.
 - On Android: password-only login, fingerprint unlock, full screen, share reports to WhatsApp, call and WhatsApp buttons on the tenant card, in-app update from Settings, and on exit the app asks: **sync and leave, or leave without syncing**.
 - **In-app updates on both platforms**: Windows and Android check GitHub for the latest release and download and install it with one button in Settings.
+- **New in 4.2.0 (Windows)**: full visual redesign — a navy right-hand sidebar (left in English) with role-aware groups, a thin top bar with a single page title, date (Gregorian + Hijri), sync pill, dark-mode toggle, fullscreen toggle and user menu; a dashboard with four KPI cards (collected, overdue, due within 7 days, net) and two columns for "needs follow-up" (max 8 rows) and "expiring soon" plus revenue/expenses and occupancy cards; unified tables with navy headers, zebra rows, navy-tint selection, coloured status dots (● active/overdue/due today), search box, toggle filter chips, selection counter and clear empty states; two-column forms with red inline validation errors; a persisted dark mode; and the **Owners & payouts** page (owner CRUD, monthly statement, record payout, payout history, PDF export) for admin, manager and accountant
 - **New in 4.1.4 (Windows)**: one simple top bar (Dashboard, Properties, Tenants, Contracts, Payments, Reports) plus a "More ▾" menu for the remaining pages (Units, Live balances, Installments, Fiscal years, Tickets, Settings, Cloud sync, Audit logs, Users) — the second button row is gone so every table gets more height; compact coloured summary cards sit above each table (rented/vacant units, total contracts, total collected, open tickets, …) and each table fills the window with its own scroll.
 - **Fixed in 4.1.3 (Windows)**: the Settings page stopped at the backup button, hiding restore, PDF branding, Apply and the update button; the dashboard is now scrollable so the units occupancy panel and every lower section are visible.
 - **New and fixed in 4.1.2**: swipe left and right between Android app pages with a smooth slide that follows your finger and an animated nav indicator; fixed the "Failed to load Python DLL … python313.dll" error after an in-app automatic update on Windows (the restarted app now launches with a clean environment).
@@ -210,6 +210,7 @@ Sync is optional. These steps are done once per project:
 
 | Version | Platform | Highlights |
 | --- | --- | --- |
+| 4.2.0 | Windows | UI redesign: role-aware right-hand sidebar, thin top bar with a single page title, sync pill and dark-mode toggle, dashboard with four KPI cards plus follow-up and expiring-contract columns, unified tables/toolbars/forms/empty states on a navy + gold palette with semantic status dots, persisted dark mode, and the Owners & payouts page with monthly statement and PDF export |
 | 1.0 | Windows | Original release: properties, tenants, contracts, payments, fiscal years, report export |
 | 2.7 | Windows | Collections dashboard, search & sort, clearer Arabic/English tables |
 | 3.0 | Windows | Standalone login screen, horizontal navigation, two-column forms, report tabs, property occupancy bars |
