@@ -1507,6 +1507,8 @@ class RPMSApp:
             msg = t("cloud_sync_ok") % (res["pushed"], res["applied"], res["deleted"], res["skipped"])
             if res.get("overwritten"):
                 msg += "\n" + t("cloud_conflicts") % res["overwritten"]
+            if res.get("conflicts"):
+                msg += "\n" + t("cloud_conflicts_saved") % res["conflicts"]
             messagebox.showinfo(t("success"), msg, parent=self.root)
 
         def show_err(exc):
