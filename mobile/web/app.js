@@ -1092,7 +1092,7 @@ async function renderSettings() {
         url: $("#cl-url").value.trim(), key: $("#cl-key").value.trim(),
         email: $("#cl-email").value.trim(), password: $("#cl-pass").value,
       } });
-      toast(`✓ ${L("cloud_ok") || "Sync OK"} · ${r.pulled ?? 0}/${r.pushed ?? 0}`);
+      toast(`✓ ${L("cloud_ok") || "Sync OK"} · ${r.pulled ?? 0}/${r.pushed ?? 0}${r.conflicts ? " · ⚠ " + r.conflicts : ""}`);
       go("settings");
     } catch (err) { toast(err.message, true); } finally { busy(false); }
   };
@@ -1100,7 +1100,7 @@ async function renderSettings() {
     busy(true);
     try {
       const r = await api("/api/cloud/sync", { method: "POST", body: {} });
-      toast(`✓ ${L("cloud_ok") || "Sync OK"} · ${r.pulled ?? 0}/${r.pushed ?? 0}`);
+      toast(`✓ ${L("cloud_ok") || "Sync OK"} · ${r.pulled ?? 0}/${r.pushed ?? 0}${r.conflicts ? " · ⚠ " + r.conflicts : ""}`);
       go("settings");
     } catch (err) { toast(err.message, true); } finally { busy(false); }
   };
@@ -1273,7 +1273,7 @@ async function showExitSheet() {
     b.textContent = L("exitSyncing");
     try {
       const r = await api("/api/cloud/sync", { method: "POST", body: {} });
-      toast(`✓ ${L("cloud_ok")} · ${r.pulled ?? 0}/${r.pushed ?? 0}`);
+      toast(`✓ ${L("cloud_ok")} · ${r.pulled ?? 0}/${r.pushed ?? 0}${r.conflicts ? " · ⚠ " + r.conflicts : ""}`);
       closeSheet();
       nativeExit();
     } catch (err) {

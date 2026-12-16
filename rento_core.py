@@ -435,6 +435,7 @@ TRANSLATIONS = {
         "cloud_syncing": "جاري الاتصال والمزامنة... انتظر قليلاً.",
         "cloud_sync_ok": "تمت المزامنة بنجاح.\nمرفوع إلى السيرفر: %s\nمستلم من السيرفر: %s\nمحذوف: %s\nمتخطى: %s",
         "cloud_conflicts": "تم استبدال تعديلات محلية لم تُرفع بعد بتعديلات أحدث من جهاز آخر: %s",
+        "cloud_conflicts_saved": "تعارضات مزامنة حُفظت نسخة احتياطية منها محلياً (sync_conflicts): %s",
         "cloud_keep": "إبقائي مسجلاً للدخول",
         "cloud_remember": "تذكر كلمة المرور على هذا الجهاز",
         "cloud_password_note": "كلمة المرور تُحفظ مشفرة لهذا المستخدم في ويندوز فقط.",
@@ -592,6 +593,7 @@ TRANSLATIONS = {
         "cloud_syncing": "Connecting and syncing... please wait.",
         "cloud_sync_ok": "Synced successfully.\nUploaded: %s\nDownloaded: %s\nDeleted: %s\nSkipped: %s",
         "cloud_conflicts": "Unpushed local edits replaced by newer changes from another device: %s",
+        "cloud_conflicts_saved": "Sync conflicts backed up locally (sync_conflicts): %s",
         "cloud_keep": "Keep me signed in",
         "cloud_remember": "Remember password on this PC",
         "cloud_password_note": "The password is stored encrypted for this Windows user only.",
@@ -2918,6 +2920,12 @@ SYNC_DEFAULT_KEY = ""
 SYNC_LOCK = threading.Lock()
 SYNC_PULL_PAGE = 1000
 SYNC_PULL_MAX_PAGES = 200
+# Incremental pull re-reads this much history before the watermark, because
+# updated_at is stamped by each device's clock: a device whose clock runs
+# behind can push a record older than our watermark. A full pull at least
+# every SYNC_FULL_PULL_DAYS bounds how long such a record can stay unseen.
+SYNC_PULL_OVERLAP = timedelta(days=2)
+SYNC_FULL_PULL_DAYS = 7
 
 SYNC_TABLES = ("properties", "units", "tenants", "contracts", "payments", "tickets", "fiscal_years")
 SYNC_FIELDS = {
@@ -3036,12 +3044,109 @@ def refresh_token_set(token):
         setting_set("sync_refresh_token", token)
         setting_set("sync_refresh_token_enc", "")
 
+def _ensure_sync_conflicts_table(con):
+    """Local backup of local edits that lost a sync conflict.
+
+    Rows are never synced or auto-deleted; they exist so an overwritten
+    unpushed edit can be inspected/recovered by hand instead of vanishing.
+    The UNIQUE key makes re-pulling the same conflict (incremental-pull
+    overlap) idempotent.
+    """
+    con.execute("""CREATE TABLE IF NOT EXISTS sync_conflicts(
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        tbl TEXT NOT NULL, uid TEXT NOT NULL, reason TEXT NOT NULL,
+        local_updated_at TEXT, remote_updated_at TEXT,
+        local_data TEXT, remote_data TEXT, created_at TEXT NOT NULL,
+        UNIQUE(tbl, uid, reason, local_updated_at, remote_updated_at))""")
+
+def _backup_sync_conflict(con, tbl, uid, reason, local_row, rec):
+    _ensure_sync_conflicts_table(con)
+    local_data = dict(local_row) if local_row is not None else None
+    cur = con.execute(
+        "INSERT OR IGNORE INTO sync_conflicts"
+        "(tbl, uid, reason, local_updated_at, remote_updated_at, local_data, remote_data, created_at)"
+        " VALUES(?,?,?,?,?,?,?,?)",
+        (tbl, uid, reason,
+         local_data.get("updated_at") if local_data else None,
+         rec.get("updated_at"),
+         json.dumps(local_data, ensure_ascii=False, default=str) if local_data else None,
+         json.dumps(rec, ensure_ascii=False, default=str),
+         utc_now()))
+    return cur.rowcount > 0
+
+# --- Pure conflict decisions (unit-tested in tests/test_sync_conflicts.py) ---
+def sync_local_is_dirty(local_dt, last_push_dt):
+    """True when a local edit has not been pushed yet.
+
+    With no recorded push, every local record is unpushed. Records applied
+    from the server carry the remote timestamp, which is <= the push-start
+    watermark recorded after that sync, so they do not read as dirty.
+    """
+    return bool(local_dt) and (last_push_dt is None or local_dt > last_push_dt)
+
+def sync_decide_delete(local_dt, remote_dt, last_push_dt):
+    """'apply', 'apply_conflict' (backs up a dirty local edit first),
+    'keep_local' (local edit is newer than the delete: resurrect it), or
+    'skip' (unusable remote timestamp: never delete on a guess)."""
+    if remote_dt is None:
+        return "skip"
+    if local_dt is not None and local_dt > remote_dt:
+        return "keep_local"
+    if sync_local_is_dirty(local_dt, last_push_dt):
+        return "apply_conflict"
+    return "apply"
+
+def sync_decide_live(local_dt, remote_dt, last_push_dt):
+    """'apply', 'apply_conflict' (remote wins over a dirty local edit,
+    which is backed up first), or 'skip' (local is same/newer)."""
+    if remote_dt is None:
+        return "skip"
+    if local_dt is not None and local_dt >= remote_dt:
+        return "skip"
+    if sync_local_is_dirty(local_dt, last_push_dt):
+        return "apply_conflict"
+    return "apply"
+
+def sync_filter_push(records, server_versions):
+    """Split outgoing records into (to_push, skipped_older).
+
+    server_versions maps (tbl, uid) -> server updated_at datetime. A record
+    is pushed only when it is strictly newer than the server copy (or the
+    server has none), so a stale device cannot roll the server back.
+    """
+    to_push, skipped = [], 0
+    for rec in records:
+        server_dt = server_versions.get((rec.get("tbl"), rec.get("uid")))
+        local_dt = parse_ts(rec.get("updated_at"))
+        if server_dt is not None and (local_dt is None or local_dt <= server_dt):
+            skipped += 1
+            continue
+        to_push.append(rec)
+    return to_push, skipped
+
+def sync_pull_since(watermark, last_full_pull, now=None):
+    """ISO timestamp for an incremental pull, or None for a full pull.
+
+    Full pull when there is no watermark yet or the last full pull is
+    older than SYNC_FULL_PULL_DAYS (bounds clock-skew misses); otherwise
+    watermark minus the overlap window.
+    """
+    wm = parse_ts(watermark)
+    if wm is None:
+        return None
+    now = now or datetime.now(timezone.utc)
+    full = parse_ts(last_full_pull)
+    if full is None or now - full > timedelta(days=SYNC_FULL_PULL_DAYS):
+        return None
+    return to_iso(wm - SYNC_PULL_OVERLAP)
+
 def ensure_sync_schema():
     con = get_db_connection()
     try:
         con.execute("""CREATE TABLE IF NOT EXISTS sync_tombstones(
             tbl TEXT NOT NULL, uid TEXT NOT NULL, deleted_at TEXT NOT NULL,
             PRIMARY KEY(tbl, uid))""")
+        _ensure_sync_conflicts_table(con)
         for tbl in SYNC_TABLES:
             cols = {r[1] for r in con.execute(f"PRAGMA table_info({tbl})").fetchall()}
             if not cols: continue
@@ -3102,14 +3207,37 @@ def sync_export():
         out.append({"tbl": t["tbl"], "uid": t["uid"], "data": {}, "updated_at": t["deleted_at"], "deleted": True})
     return out
 
-def sync_collect_push(last_push_at):
+def sync_collect_push(last_push_at, force=()):
+    """Records changed since the last push, plus any (tbl, uid) in force.
+
+    Forced records are local edits that just survived a newer-looking
+    server tombstone; they must be re-pushed (resurrected) even if their
+    timestamp predates the last-push watermark, or the server would keep
+    the delete and every other device would lose the record.
+    """
     records = sync_export()
+    # A recreated fiscal year can leave both a live row and its old
+    # tombstone; sending both would duplicate the primary key in one
+    # upsert batch. Keep only the newest record per (tbl, uid).
+    newest = {}
+    for r in records:
+        key = (r["tbl"], r["uid"])
+        stamp = parse_ts(r["updated_at"])
+        if key not in newest or (stamp is not None and
+                                 (parse_ts(newest[key]["updated_at"]) is None
+                                  or stamp >= parse_ts(newest[key]["updated_at"]))):
+            newest[key] = r
+    records = list(newest.values())
     last = parse_ts(last_push_at)
     if not last: return records
-    return [r for r in records if (parse_ts(r["updated_at"]) or last) > last]
+    forced = set(force or ())
+    return [r for r in records
+            if (parse_ts(r["updated_at"]) or last) > last
+            or (r["tbl"], r["uid"]) in forced]
 
 def sync_apply_records(records):
-    stats = {"applied": 0, "skipped": 0, "deleted": 0, "overwritten": 0}
+    stats = {"applied": 0, "skipped": 0, "deleted": 0, "overwritten": 0,
+             "conflicts": 0, "resurrect": []}
     last_push_dt = parse_ts(setting_get("sync_last_push"))
     valid = [r for r in records if isinstance(r, dict) and r.get("tbl") in SYNC_FIELDS and r.get("uid")]
     deletes = sorted([r for r in valid if r.get("deleted")], key=lambda r: -SYNC_TABLES.index(r["tbl"]))
@@ -3125,6 +3253,30 @@ def sync_apply_records(records):
                 local = con.execute(f"SELECT * FROM {tbl} WHERE uid=?", (uid,)).fetchone()
             if rec.get("deleted"):
                 if not local: continue
+                local_dt = parse_ts(local["updated_at"])
+                decision = sync_decide_delete(local_dt, parse_ts(rec.get("updated_at")), last_push_dt)
+                if decision == "skip":
+                    log.warning("Sync delete without usable timestamp ignored %s/%s", tbl, uid)
+                    stats["skipped"] += 1
+                    continue
+                if decision == "keep_local":
+                    # Local edit is newer than the delete: keep it and have
+                    # the caller re-push it so the server tombstone is
+                    # replaced instead of silently erasing the edit here.
+                    if _backup_sync_conflict(con, tbl, uid, "delete_vs_edit", local, rec):
+                        stats["conflicts"] += 1
+                    con.commit()
+                    stats["resurrect"].append((tbl, uid))
+                    log.warning("Sync delete older than local edit kept local %s/%s "
+                                "(local %s, deleted %s)", tbl, uid,
+                                local["updated_at"], rec.get("updated_at"))
+                    continue
+                if decision == "apply_conflict":
+                    # Delete wins, but the local edit was never pushed:
+                    # back it up in the same transaction as the delete.
+                    if _backup_sync_conflict(con, tbl, uid, "delete_over_dirty", local, rec):
+                        stats["conflicts"] += 1
+                        stats["overwritten"] += 1
                 if tbl == "fiscal_years":
                     year = local["year"]
                     con.execute("DELETE FROM year_openings WHERE year=?", (year,))
@@ -3141,12 +3293,12 @@ def sync_apply_records(records):
                 continue
 
             remote_dt = parse_ts(rec.get("updated_at"))
-            if not remote_dt:
-                stats["skipped"] += 1
-                continue
             local_dt = parse_ts(local["updated_at"]) if local else None
-            if local and local_dt and local_dt >= remote_dt: continue
-            overwritten = bool(local and local_dt and last_push_dt and local_dt > last_push_dt)
+            decision = sync_decide_live(local_dt, remote_dt, last_push_dt)
+            if decision == "skip":
+                if not remote_dt: stats["skipped"] += 1
+                continue
+            overwritten = decision == "apply_conflict"
             if overwritten:
                 log.warning("Sync replaced unsynced local edit %s/%s (local %s, remote %s)",
                             tbl, uid, local["updated_at"], rec.get("updated_at"))
@@ -3167,6 +3319,8 @@ def sync_apply_records(records):
             if missing:
                 stats["skipped"] += 1
                 continue
+            if overwritten and _backup_sync_conflict(con, tbl, uid, "overwrite_dirty", local, rec):
+                stats["conflicts"] += 1
 
             remote_iso = to_iso(remote_dt)
             cols = list(SYNC_FIELDS[tbl]) + list(refs.keys())
@@ -3200,6 +3354,10 @@ def sync_apply_records(records):
                 cid = local["id"] if local else new_id
                 if cid: regenerate_installments(cid, con=con)
                 refresh_unit_status(refs.get("unit_id") or (local["unit_id"] if local else None), con=con)
+            # A live record that just won must not keep a stale local
+            # tombstone: pushing both would re-delete it (and duplicate
+            # the primary key inside one upsert batch).
+            con.execute("DELETE FROM sync_tombstones WHERE tbl=? AND uid=?", (tbl, uid))
             con.commit()
             stats["applied"] += 1
             if overwritten: stats["overwritten"] += 1
@@ -3260,10 +3418,14 @@ class CloudClient:
         return self._request("POST", "/auth/v1/token?grant_type=refresh_token",
                              {"refresh_token": refresh_token}) or {}
 
-    def pull(self, token):
+    def pull(self, token, since=None):
         out, seen, offset = [], set(), 0
+        since_filter = ""
+        if since:
+            since_filter = "&updated_at=gt." + urllib.parse.quote(str(since), safe="")
         for _ in range(SYNC_PULL_MAX_PAGES):
             page = self._request("GET", "/rest/v1/sync_records?select=tbl,uid,data,updated_at,deleted"
+                                        + since_filter +
                                         f"&order=updated_at.asc,tbl.asc,uid.asc"
                                         f"&limit={SYNC_PULL_PAGE}&offset={offset}", token=token) or []
             if not isinstance(page, list) or not page: break
@@ -3280,28 +3442,88 @@ class CloudClient:
             log.warning("Sync pull stopped after %s pages (%s records); more may remain", SYNC_PULL_MAX_PAGES, len(out))
         return out
 
+    def server_versions(self, token, records):
+        """{(tbl, uid): updated_at datetime} for the given records."""
+        versions = {}
+        uids = sorted({str(r["uid"]) for r in records if r.get("uid")})
+        for i in range(0, len(uids), 50):
+            chunk = uids[i:i + 50]
+            in_list = ",".join('"' + u.replace('"', "") + '"' for u in chunk)
+            path = ("/rest/v1/sync_records?select=tbl,uid,updated_at&uid=in.("
+                    + urllib.parse.quote(in_list, safe=",()\"") + ")")
+            for row in self._request("GET", path, token=token) or []:
+                if isinstance(row, dict):
+                    versions[(row.get("tbl"), row.get("uid"))] = parse_ts(row.get("updated_at"))
+        return versions
+
     def push(self, token, records):
-        if not records: return 0
-        total = 0
+        """Push newest-wins; returns (pushed, skipped_older).
+
+        Preferred path is the rento_sync_push RPC (supabase_setup.sql),
+        whose ON CONFLICT ... WHERE excluded.updated_at > current makes
+        the check atomic on the server. Projects that have not re-run the
+        setup SQL return 404 for the RPC; then fall back to fetching the
+        server versions first and only merge-duplicates records that are
+        strictly newer. That fallback narrows, but cannot fully close,
+        the race between the version check and the write.
+        """
+        if not records: return 0, 0
+        pushed = skipped = 0
+        rpc_available = True
         for i in range(0, len(records), 200):
             chunk = records[i:i + 200]
-            self._request("POST", "/rest/v1/sync_records?on_conflict=owner,tbl,uid", chunk, token=token,
-                          extra_headers={"Prefer": "resolution=merge-duplicates,return=minimal"})
-            total += len(chunk)
-        return total
+            if rpc_available:
+                try:
+                    applied = self._request("POST", "/rest/v1/rpc/rento_sync_push",
+                                            {"records": chunk}, token=token)
+                except CloudError as e:
+                    if e.status != 404:
+                        raise
+                    rpc_available = False
+                    log.warning("rento_sync_push RPC missing; re-run supabase_setup.sql "
+                                "for atomic newest-wins push, using checked fallback")
+                else:
+                    applied = int(applied) if isinstance(applied, (int, float)) else len(chunk)
+                    pushed += applied
+                    skipped += len(chunk) - applied
+                    continue
+            to_push, older = sync_filter_push(chunk, self.server_versions(token, chunk))
+            skipped += older
+            if to_push:
+                self._request("POST", "/rest/v1/sync_records?on_conflict=owner,tbl,uid", to_push,
+                              token=token,
+                              extra_headers={"Prefer": "resolution=merge-duplicates,return=minimal"})
+                pushed += len(to_push)
+        if skipped:
+            log.warning("Sync push skipped %s record(s) not newer than the server copy", skipped)
+        return pushed, skipped
 
 def cloud_sync_with_token(client, access_token):
-    remote = client.pull(access_token)
+    since = sync_pull_since(setting_get("sync_pull_watermark"),
+                            setting_get("sync_last_full_pull"))
+    remote = client.pull(access_token, since=since)
     stats = sync_apply_records(remote)
     push_start = utc_now()
-    outgoing = sync_collect_push(setting_get("sync_last_push"))
-    pushed = client.push(access_token, outgoing)
+    outgoing = sync_collect_push(setting_get("sync_last_push"), force=stats["resurrect"])
+    pushed, push_skipped = client.push(access_token, outgoing)
     setting_set("sync_last_sync", datetime.now().strftime("%Y-%m-%d %H:%M"))
     setting_set("sync_last_push", push_start)
+    # Advance the pull watermark only when nothing was skipped: a skipped
+    # record (e.g. missing parent) must be re-pulled next sync, not
+    # stranded behind the watermark. Overlap + weekly full pull cover
+    # records stamped by a behind-running device clock.
+    if stats["skipped"] == 0:
+        stamps = [parse_ts(r.get("updated_at")) for r in remote if isinstance(r, dict)]
+        stamps = [s for s in stamps if s]
+        if stamps:
+            setting_set("sync_pull_watermark", to_iso(max(stamps)))
+        if since is None:
+            setting_set("sync_last_full_pull", push_start)
     ex("DELETE FROM sync_tombstones WHERE deleted_at <= ?", (push_start,))
     return {"pulled": len(remote), "pushed": pushed, "applied": stats["applied"],
             "deleted": stats["deleted"], "skipped": stats["skipped"],
-            "overwritten": stats["overwritten"]}
+            "overwritten": stats["overwritten"], "conflicts": stats["conflicts"],
+            "push_skipped": push_skipped, "resurrected": len(stats["resurrect"])}
 
 def cloud_connect(url, key, email, password, remember=True, keep=True):
     client = CloudClient(url, key)
@@ -3323,6 +3545,8 @@ def cloud_connect(url, key, email, password, remember=True, keep=True):
     cloud_store_password(password if remember else "")
     if old_email and old_email != email.strip():
         setting_set("sync_last_push", "")
+        setting_set("sync_pull_watermark", "")
+        setting_set("sync_last_full_pull", "")
     return cloud_sync_with_token(client, tok["access_token"])
 
 def cloud_auto_connect():
