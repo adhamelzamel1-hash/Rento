@@ -315,3 +315,62 @@ def workbook_xlsx(outdir):
     path = os.path.join(outdir, f"rento-workbook-{stamp}.xlsx")
     core.write_xlsx(path, sheets)
     return path, "rento-workbook.xlsx"
+
+
+def owner_statement_pdf(outdir, owner_id, period):
+    """Owner statement: collected lines, commission, deductions, net payable.
+
+    If a payout was recorded for the period, its frozen deduction lines and
+    net are shown; otherwise the live statement totals are shown.
+    """
+    import json as _json
+    _font()
+    from reportlab.platypus import Spacer
+    stmt = core.owner_statement(owner_id, period)
+    owner = stmt["owner"]
+    payout = stmt["existing_payouts"][0] if stmt["existing_payouts"] else None
+    if payout:
+        gross, commission = payout["gross"], payout["commission"]
+        deductions, net = payout["deductions"], payout["net"]
+        try:
+            ded_lines = _json.loads(payout["deduction_lines"] or "[]")
+        except ValueError:
+            ded_lines = []
+    else:
+        gross, commission = stmt["gross"], stmt["commission"]
+        deductions, net, ded_lines = core.D0, stmt["net"], []
+    story = []
+    _header(story, f"Rento — {core.t('owner_statement')}",
+            f"{owner['name']} · {stmt['period']} · {stmt['from']} — {stmt['to']}")
+    kpi_rows = [
+        [core.t('gross_collected'), _money(gross)],
+        [f"{core.t('commission')} ({core.pct_text(stmt['commission_pct'])}%)", _money(commission)],
+    ]
+    for line in ded_lines:
+        kpi_rows.append([f"{core.t('deduction')}: {line.get('label', '')}",
+                         _money(line.get('amount', 0))])
+    if deductions and not ded_lines:
+        kpi_rows.append([core.t('deductions'), _money(deductions)])
+    kpi_rows.append([core.t('net_payable'), _money(net)])
+    if payout:
+        kpi_rows.append([core.t('status'), core.t_option(payout["status"])])
+        kpi_rows.append([core.t('payout_method'), core.t_option(payout["method"])])
+        if payout["reference"]:
+            kpi_rows.append([core.t('reference'), payout["reference"]])
+    story.append(_table([core.t('metric'), core.t('amount')], kpi_rows, [95, 75]))
+    story.append(Spacer(1, 8))
+    lines = [[p["pay_date"], p["property"] or "", p["unit_no"] or "", p["party"] or "",
+              p["contract_no"] or "", p["receipt_no"] or "", core.t_option(p["method"]),
+              p["amount"]] for p in stmt["payments"]]
+    if lines:
+        width = _page_width(True)
+        weights = [2.2, 3.0, 1.4, 3.0, 2.2, 2.0, 2.0, 2.6]
+        widths = [width * w / sum(weights) for w in weights]
+        story.append(_table([core.t('date'), core.t('property'), core.t('unit'),
+                             core.t('party'), core.t('contract'), core.t('receipt_no'),
+                             core.t('method'), core.t('amount')],
+                            lines, widths, money_cols=(7,)))
+    path = _out_path(outdir, "owner-statement")
+    doc = _doc(path, landscape=True)
+    doc.build(story)
+    return path, "owner-statement.pdf"

@@ -50,6 +50,13 @@ const T = {
       exitSyncing: "جارٍ المزامنة…",
       bulkRenew: "تجديد عدة عقود", selectAll: "تحديد الكل", selected: "المحدد",
       renewN: "تجديد المحدد", renewDone: "تم تجديد", renewFailed: "فشل تجديد", renewNone: "اختر عقدًا واحدًا على الأقل",
+      owners: "الملاك", addOwner: "مالك جديد", commissionPct: "العمولة", propertiesN: "عقارات",
+      pendingNet: "صرفيات قيد الصرف", statement: "كشف حساب", recordPayout: "تسجيل صرفية",
+      period: "الفترة (شهر)", grossCollected: "إجمالي المحصل", commission: "العمولة",
+      deductions: "الخصومات", deductionLabel: "بيان الخصم", netPayable: "الصافي المستحق",
+      payoutMethod: "طريقة الصرف", reference: "المرجع", markPaid: "تأكيد الصرف",
+      payoutHistory: "سجل الصرفيات", dupPayoutAsk: "توجد صرفية لنفس الفترة. تسجيل صرفية إضافية؟",
+      cash: "نقدي", transfer: "تحويل بنكي", cheque: "شيك",
     },
     en: {
       search: "Search", exportPdf: "PDF", exportExcel: "Excel", add: "Add", save: "Save",
@@ -88,6 +95,13 @@ const T = {
       exitSyncing: "Syncing…",
       bulkRenew: "Renew multiple", selectAll: "Select all", selected: "Selected",
       renewN: "Renew selected", renewDone: "Renewed", renewFailed: "Failed", renewNone: "Pick at least one contract",
+      owners: "Owners", addOwner: "New owner", commissionPct: "Commission", propertiesN: "properties",
+      pendingNet: "Pending payouts", statement: "Statement", recordPayout: "Record payout",
+      period: "Period (month)", grossCollected: "Gross collected", commission: "Commission",
+      deductions: "Deductions", deductionLabel: "Deduction label", netPayable: "Net payable",
+      payoutMethod: "Payout method", reference: "Reference", markPaid: "Mark paid",
+      payoutHistory: "Payout history", dupPayoutAsk: "A payout exists for this period. Record an additional one?",
+      cash: "Cash", transfer: "Bank transfer", cheque: "Cheque",
     },
   },
 };
@@ -107,6 +121,7 @@ const ICONS = {
   tenants: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="9" cy="8" r="3.4"/><path d="M2.8 20c.6-3.4 3.1-5.4 6.2-5.4s5.6 2 6.2 5.4"/><circle cx="17.5" cy="9.5" r="2.6"/><path d="M15.9 14.4c2.7.3 4.7 2.1 5.3 5"/></svg>',
   contracts: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4"/><path d="M9 12h6M9 15.5h6M9 8.5h2.5"/></svg>',
   payments: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="6" width="18" height="13" rx="2.5"/><path d="M3 10h18"/><circle cx="16.5" cy="14.8" r="1.2"/></svg>',
+  owners: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="8" r="3.6"/><path d="M4.5 20c.8-3.6 3.9-5.5 7.5-5.5s6.7 1.9 7.5 5.5"/><path d="M18.5 3.5v4M16.5 5.5h4"/></svg>',
   reports: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 20V4"/><path d="M4 20h16"/><rect x="7" y="12" width="3" height="5"/><rect x="12" y="8" width="3" height="9"/><rect x="17" y="5" width="3" height="12"/></svg>',
   settings: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.5-2-3.4-2.3 1a7 7 0 0 0-2-1.2L14.2 3h-4.4l-.4 2.5a7 7 0 0 0-2 1.2l-2.3-1-2 3.4 2 1.5A7 7 0 0 0 5 12c0 .4 0 .8.1 1.2l-2 1.5 2 3.4 2.3-1a7 7 0 0 0 2 1.2l.4 2.5h4.4l.4-2.5a7 7 0 0 0 2-1.2l2.3 1 2-3.4-2-1.5c.1-.4.1-.8.1-1.2Z"/></svg>',
   logout: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 4h5v16h-5"/><path d="M3 12h11"/><path d="m10.5 8.5 3.5 3.5-3.5 3.5"/></svg>',
@@ -119,6 +134,7 @@ const PAGES = [
   { id: "tenants", icon: ICONS.tenants },
   { id: "contracts", icon: ICONS.contracts },
   { id: "payments", icon: ICONS.payments },
+  { id: "owners", icon: ICONS.owners },
   { id: "reports", icon: ICONS.reports },
 ];
 
@@ -271,8 +287,9 @@ function fieldControl(spec, value) {
   return `<input id="${id}" type="${type}" inputmode="${inputmode}" data-key="${esc(spec.key)}" value="${esc(value ?? "")}">`;
 }
 
-function formSheet({ title, sub, kind, initial = {}, onSave }) {
-  const specs = (S.boot.forms && S.boot.forms[kind]) || [];
+function formSheet({ title, sub, kind, initial = {}, locked = [], preview, onSave }) {
+  const specs = ((S.boot.forms && S.boot.forms[kind]) || [])
+    .filter((spec) => !locked.includes(spec.key));
   const values = { ...initial };
   const fields = specs.map((spec) => {
     let v = values[spec.key];
@@ -283,13 +300,21 @@ function formSheet({ title, sub, kind, initial = {}, onSave }) {
     <h3>${esc(title)}</h3>
     ${sub ? `<div class="sheet-sub">${esc(sub)}</div>` : ""}
     <div class="form-grid">${fields}</div>
+    ${preview ? '<div class="sheet-sub" data-preview aria-live="polite"></div>' : ""}
     <div class="form-actions">
       <button class="btn primary" id="form-save">${esc(L("save"))}</button>
       <button class="btn ghost" data-close>${esc(L("cancel"))}</button>
     </div>`);
+  if (preview) {
+    const amount = el.querySelector('[data-key="amount"]');
+    const update = () => { el.querySelector("[data-preview]").textContent = preview(amount.value); };
+    amount.inputMode = "decimal";
+    amount.addEventListener("input", update);
+    update();
+  }
   el.querySelector("#form-save").onclick = async (e) => {
     const btn = e.currentTarget;
-    const data = {};
+    const data = { ...initial };
     el.querySelectorAll("[data-key]").forEach((input) => {
       const key = input.dataset.key;
       if (input.dataset.kind === "json") {
@@ -330,6 +355,7 @@ const RENDER = {
   tenants: renderTenants,
   contracts: renderContracts,
   payments: renderPayments,
+  owners: renderOwners,
   reports: renderReports,
   settings: renderSettings,
 };
@@ -359,7 +385,7 @@ window.addEventListener("hashchange", () => {
 async function renderDashboard() {
   const year = S.cache.dashYear || "";
   const d = await api(`/api/dashboard${year ? `?year=${year}` : ""}`);
-  S.cache.dashYear = d.year || "";
+  S.cache.dashYear = d.year || "all";
   setTitle(L("dashboard"));
   const years = [`<button class="chip ${!d.year ? "active" : ""}" data-year="all">${esc(L("all_years"))}</button>`]
     .concat(d.years.map((y) => `<button class="chip ${y === d.year ? "active" : ""}" data-year="${y}">${y}</button>`));
@@ -382,6 +408,7 @@ async function renderDashboard() {
       <div class="kpi"><div class="k">${esc(L("overdue_total"))}</div><div class="v red">${money(d.metrics.overdue)}</div></div>
       <div class="kpi"><div class="k">${esc(L("net_collected"))}</div><div class="v">${money(d.metrics.net)}</div></div>
     </div>
+    <section id="dash-collection"></section>
     <div class="card" style="margin-top:10px">
       <div class="rowline"><span class="t">${esc(lblDash("financial"))}</span></div>
       <div class="kpi-line"><span class="muted">${esc(L("revenue_exvat"))}</span><span class="v">${money(d.metrics.rev_net)}</span></div>
@@ -397,6 +424,7 @@ async function renderDashboard() {
       <span class="sub">${esc(L("expiringIn"))} ${d.expiry_days} ${esc(L("days"))}</span></div>
     ${exp || `<div class="empty">${esc(L("none"))}</div>`}
   `;
+  renderDashboardCollection(view.querySelector("#dash-collection"), d.collection || []);
   view.querySelectorAll("[data-year]").forEach((b) => {
     b.onclick = () => {
       S.cache.dashYear = b.dataset.year === "all" ? "all" : Number(b.dataset.year);
@@ -405,6 +433,76 @@ async function renderDashboard() {
   });
   view.querySelectorAll("[data-contract]").forEach((c) => {
     c.onclick = () => contractDetail(Number(c.dataset.contract));
+  });
+}
+
+function renderDashboardCollection(section, rows) {
+  const ar = document.documentElement.lang === "ar";
+  const labels = {
+    title: ar ? "متابعة التحصيل" : "Rent collection",
+    overdue: ar ? "أقساط متأخرة" : "Overdue installments",
+    upcoming: ar ? "خلال ٧ أيام" : "Next 7 days",
+    first: ar ? "سدّد أقدم قسط مفتوح في العقد أولاً" : "Collect the oldest unpaid installment first",
+    after: ar ? "المتبقي بعد الدفعة" : "Remaining after payment",
+    saved: ar ? "تم تسجيل الدفعة" : "Payment recorded",
+  };
+  const groups = { overdue: rows.filter((row) => row.overdue), upcoming: rows.filter((row) => !row.overdue) };
+  const active = S.cache.collectionFilter || (groups.overdue.length ? "overdue" : "upcoming");
+  section.innerHTML = `
+    <div class="section-title"><h2>${esc(labels.title)}</h2></div>
+    <div class="chips">
+      ${Object.entries(groups).map(([key, items]) => `
+        <button class="chip ${key === active ? "active" : ""}" data-collection="${key}"
+          aria-pressed="${key === active}">${esc(labels[key])} · ${money(items.reduce((sum, row) => sum + row.remaining, 0))}</button>
+      `).join("")}
+    </div>
+    <div style="max-height:22rem;overflow:auto">
+      ${groups[active].map((row, index) => `
+        <div class="card">
+          <div class="rowline"><span class="t">${esc(row.party)}</span>
+            <span class="badge ${row.overdue ? "red" : "amber"}">${money(row.remaining)}</span></div>
+          <div class="rowline"><span class="s">${esc(row.unit)} · ${esc(row.contract_no)}</span>
+            <span class="s">${esc(fmtDate(row.due_date))}</span></div>
+          <div class="actions">
+            ${row.can_collect
+              ? `<button class="btn small primary" data-collect="${index}">${esc(L("addPayment"))}</button>`
+              : `<span class="s">${esc(labels.first)}</span>`}
+          </div>
+        </div>`).join("") || `<div class="empty">${esc(L("none"))}</div>`}
+    </div>`;
+  section.querySelectorAll("[data-collection]").forEach((button) => {
+    button.onclick = () => {
+      S.cache.collectionFilter = button.dataset.collection;
+      renderDashboardCollection(section, rows);
+      section.querySelector('[aria-pressed="true"]').focus();
+    };
+  });
+  section.querySelectorAll("[data-collect]").forEach((button) => {
+    button.onclick = () => {
+      const row = groups[active][Number(button.dataset.collect)];
+      formSheet({
+        title: L("addPayment") + " · " + row.contract_no,
+        sub: [row.party, row.unit, fmtDate(row.due_date), money(row.remaining)].join(" · "),
+        kind: "payment",
+        locked: ["contract_id", "due_date"],
+        initial: { contract_id: row.contract_id, due_date: row.due_date, amount: row.remaining,
+                   installment_seq: row.seq, expected_remaining: row.remaining },
+        preview: (value) => {
+          const arabic = "٠١٢٣٤٥٦٧٨٩";
+          const eastern = "۰۱۲۳۴۵۶۷۸۹";
+          const amount = Number(value.replace(/[٠-٩۰-۹]/g, (digit) => Math.max(arabic.indexOf(digit), eastern.indexOf(digit)))
+            .replace(/[٬,]/g, "").replace("٫", "."));
+          const cents = Math.round(amount * 100);
+          const remaining = Math.round(row.remaining * 100) - cents;
+          return labels.after + " · " + (cents > 0 && remaining >= 0 ? money(remaining / 100) : "—");
+        },
+        onSave: async (data) => {
+          await api("/api/payments", { method: "POST", body: data });
+          toast(labels.saved);
+          await go("dashboard");
+        },
+      });
+    };
   });
 }
 
@@ -439,6 +537,7 @@ async function renderProperties() {
       <div class="rowline"><span class="t">${esc(p.name)}</span>
         <span class="badge blue">${p.units.length} ${esc(L("units"))}</span></div>
       <div class="rowline" style="margin-top:2px"><span class="s">${esc([p.type_label, p.city, p.address].filter(Boolean).join(" · "))}</span></div>
+      ${p.owner ? `<div class="rowline" style="margin-top:2px"><span class="s">${esc(L("owner"))}: ${esc(p.owner)}</span></div>` : ""}
       <div class="rowline" style="margin-top:6px"><span class="s">${esc(L("rented"))} ${st.rented} · ${esc(L("vacant"))} ${st.vacant}${st.maintenance ? ` · ${esc(L("maintenance"))} ${st.maintenance}` : ""}</span></div>
       ${segs ? `<div class="occupancy">${segs}</div>` : ""}
       ${tiles ? `<div class="unit-grid">${tiles}</div>` : `<div class="empty">${esc(L("none"))}</div>`}
@@ -789,6 +888,195 @@ async function renderPayments() {
   });
 }
 
+
+async function renderOwners() {
+  setTitle(L("owners"));
+  const owners = await api("/api/owners");
+  const view = $("#view");
+  view.innerHTML = `
+    <div class="toolbar"><input id="owner-search" placeholder="${esc(L("search"))}">
+      <button class="btn primary" id="owner-add">+</button></div>
+    <div id="owner-list"></div>`;
+  const draw = (filter = "") => {
+    const f = filter.trim().toLowerCase();
+    const list = owners.filter((o) => !f || [o.name, o.phone, o.email].some((v) => (v || "").toLowerCase().includes(f)));
+    $("#owner-list").innerHTML = list.map((o) => `
+      <div class="card">
+        <div class="rowline"><span class="t">${esc(o.name)}</span>
+          <span class="badge blue">${esc(L("commissionPct"))} ${o.commission_pct}%</span></div>
+        <div class="rowline" style="margin-top:3px"><span class="s">${esc([o.phone, o.email].filter(Boolean).join(" · "))}</span>
+          <span class="s">${o.properties} ${esc(L("propertiesN"))}</span></div>
+        ${Number(o.pending_net) ? `<div class="rowline" style="margin-top:3px"><span class="s">${esc(L("pendingNet"))}</span><span class="s">${money(o.pending_net)}</span></div>` : ""}
+        <div class="actions">
+          ${o.phone ? `<a class="btn small ghost" href="tel:${esc(o.phone)}">${esc(L("call"))}</a>
+          <a class="btn small ghost" href="https://wa.me/${esc(String(o.phone).replace(/[^0-9]/g, ""))}">${esc(L("whatsapp"))}</a>` : ""}
+          <button class="btn small primary" data-act="statement" data-id="${o.id}">${esc(L("statement"))}</button>
+          <button class="btn small ghost" data-act="edit" data-id="${o.id}">${esc(L("edit"))}</button>
+          <button class="btn small ghost" data-act="del" data-id="${o.id}">${esc(L("delete"))}</button>
+        </div>
+      </div>`).join("") || `<div class="empty">${esc(L("noResults"))}</div>`;
+    $("#owner-list").querySelectorAll("[data-act]").forEach((b) => {
+      const o = owners.find((x) => x.id === Number(b.dataset.id));
+      b.onclick = async () => {
+        if (b.dataset.act === "edit") {
+          formSheet({
+            title: L("edit") + " · " + o.name, kind: "owner", initial: o,
+            onSave: async (d) => { await api(`/api/owners/${o.id}`, { method: "PUT", body: d }); toast(L("save")); go("owners"); },
+          });
+        } else if (b.dataset.act === "del") {
+          if (!(await confirmSheet(L("deleteConfirm")))) return;
+          try { await api(`/api/owners/${o.id}`, { method: "DELETE" }); toast(L("delete")); go("owners"); }
+          catch (err) { toast(err.message, true); }
+        } else if (b.dataset.act === "statement") {
+          ownerStatementSheet(o);
+        }
+      };
+    });
+  };
+  draw();
+  $("#owner-search").oninput = (e) => draw(e.target.value);
+  $("#owner-add").onclick = () => formSheet({
+    title: L("addOwner"), kind: "owner", initial: { commission_pct: "0" },
+    onSave: async (d) => { await api("/api/owners", { method: "POST", body: d }); toast(L("save")); go("owners"); },
+  });
+}
+
+function currentPeriod() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+}
+
+async function ownerStatementSheet(owner, period) {
+  period = period || S.cache.ownerPeriod || currentPeriod();
+  S.cache.ownerPeriod = period;
+  let stmt;
+  try {
+    stmt = await api(`/api/owners/${owner.id}/statement?period=${encodeURIComponent(period)}`);
+  } catch (err) { toast(err.message, true); return; }
+  const lines = stmt.payments.map((p) => `<div class="pay-row">
+      <div><div style="font-weight:700">${esc(p.property || "")} · ${esc(p.unit_no || "")}</div>
+        <div class="muted" style="font-size:12px">${esc(p.party || "")} · ${esc(p.contract_no || "")} · ${esc(fmtDate(p.pay_date))}</div></div>
+      <div style="text-align:end"><div class="a">${money(p.amount)}</div>
+        <div class="muted" style="font-size:11px">${esc(p.method_label || "")}</div></div>
+    </div>`).join("");
+  const history = (stmt.existing_payouts || []).map((p) => `<div class="pay-row">
+      <div><div style="font-weight:700">${esc(p.period)} · ${money(p.net)}</div>
+        <div class="muted" style="font-size:12px">${esc(p.status_label)} · ${esc(p.method_label)}${p.reference ? " · " + esc(p.reference) : ""} · ${esc(fmtDate(p.pay_date))}</div></div>
+      <div class="actions" style="margin:0">
+        ${p.status !== "تم الصرف" ? `<button class="btn small primary" data-paid="${p.id}">${esc(L("markPaid"))}</button>` : ""}
+        <button class="btn small ghost" data-payout-del="${p.id}">${esc(L("delete"))}</button>
+      </div>
+    </div>`).join("");
+  const el = sheet(`
+    <h3>${esc(L("statement"))} · ${esc(owner.name)}</h3>
+    <label class="lbl">${esc(L("period"))}</label>
+    <input id="own-period" type="month" value="${esc(period)}">
+    <div class="card" style="margin-top:10px">
+      <div class="kpi-line"><span class="muted">${esc(L("grossCollected"))}</span><span class="v" style="color:var(--green)">${money(stmt.gross)}</span></div>
+      <div class="kpi-line"><span class="muted">${esc(L("commission"))} (${stmt.owner.commission_pct}%)</span><span class="v" style="color:var(--red)">${money(stmt.commission)}</span></div>
+      <div class="kpi-line"><span class="muted">${esc(L("netPayable"))}</span><span class="v">${money(stmt.net)}</span></div>
+    </div>
+    ${lines ? `<div class="card">${lines}</div>` : `<div class="empty">${esc(L("noResults"))}</div>`}
+    ${history ? `<div class="section-title"><h2>${esc(L("payoutHistory"))}</h2></div><div class="card">${history}</div>` : ""}
+    <div class="form-actions">
+      <button class="btn primary" id="own-payout">${esc(L("recordPayout"))}</button>
+      <button class="btn green" id="own-pdf">PDF</button>
+      <button class="btn ghost" data-close>${esc(L("close"))}</button>
+    </div>`);
+  el.querySelector("#own-period").onchange = (e) => {
+    if (e.target.value) ownerStatementSheet(owner, e.target.value);
+  };
+  el.querySelector("#own-pdf").onclick = () => {
+    download(`/api/export/pdf?kind=owner-statement&id=${owner.id}&period=${encodeURIComponent(period)}`);
+    toast(L("exported"));
+  };
+  el.querySelector("#own-payout").onclick = () => recordPayoutSheet(owner, stmt);
+  el.querySelectorAll("[data-paid]").forEach((b) => {
+    b.onclick = async () => {
+      try {
+        await api(`/api/payouts/${b.dataset.paid}/status`, { method: "POST", body: { status: "تم الصرف" } });
+        toast(L("save")); ownerStatementSheet(owner, period); go("owners");
+      } catch (err) { toast(err.message, true); }
+    };
+  });
+  el.querySelectorAll("[data-payout-del]").forEach((b) => {
+    b.onclick = async () => {
+      if (!(await confirmSheet(L("deleteConfirm")))) return;
+      try {
+        await api(`/api/payouts/${b.dataset.payoutDel}`, { method: "DELETE" });
+        toast(L("delete")); ownerStatementSheet(owner, period); go("owners");
+      } catch (err) { toast(err.message, true); }
+    };
+  });
+}
+
+function recordPayoutSheet(owner, stmt) {
+  const dedRow = (i) => `
+    <div class="period-bar">
+      <div><label class="lbl">${esc(L("deductionLabel"))} ${i + 1}</label><input data-ded-label="${i}"></div>
+      <div><label class="lbl">${esc(L("amount"))}</label><input data-ded-amount="${i}" inputmode="decimal" value="0"></div>
+    </div>`;
+  const el = sheet(`
+    <h3>${esc(L("recordPayout"))} · ${esc(owner.name)}</h3>
+    <div class="sheet-sub">${esc(stmt.period)} · ${esc(L("grossCollected"))} ${money(stmt.gross)} · ${esc(L("commission"))} ${money(stmt.commission)}</div>
+    ${dedRow(0)}${dedRow(1)}${dedRow(2)}
+    <label class="lbl">${esc(L("payoutMethod"))}</label>
+    <select id="pay-method">
+      <option value="تحويل بنكي">${esc(L("transfer"))}</option>
+      <option value="نقدي">${esc(L("cash"))}</option>
+      <option value="شيك">${esc(L("cheque"))}</option>
+    </select>
+    <label class="lbl">${esc(L("reference"))}</label><input id="pay-ref">
+    <label class="lbl">${esc(L("date"))}</label><input id="pay-date" type="date" value="${esc(fmtDate(S.boot.today))}">
+    <label class="lbl">${esc(L("notes"))}</label><textarea id="pay-notes"></textarea>
+    <div class="sheet-sub" id="pay-net" aria-live="polite"></div>
+    <div class="form-actions">
+      <button class="btn primary" id="pay-save">${esc(L("save"))}</button>
+      <button class="btn ghost" data-close>${esc(L("cancel"))}</button>
+    </div>`);
+  const netEl = el.querySelector("#pay-net");
+  const updateNet = () => {
+    let ded = 0;
+    el.querySelectorAll("[data-ded-amount]").forEach((i) => { ded += Number(i.value || 0) || 0; });
+    netEl.textContent = `${L("netPayable")}: ${money(stmt.gross - stmt.commission - ded)}`;
+  };
+  el.querySelectorAll("[data-ded-amount]").forEach((i) => i.addEventListener("input", updateNet));
+  updateNet();
+  el.querySelector("#pay-save").onclick = async (e) => {
+    const deductions = [];
+    el.querySelectorAll("[data-ded-amount]").forEach((input) => {
+      const amount = Number(input.value || 0) || 0;
+      if (amount > 0) {
+        const label = el.querySelector(`[data-ded-label="${input.dataset.dedAmount}"]`).value.trim();
+        deductions.push({ label: label || L("deductions"), amount });
+      }
+    });
+    const body = {
+      period: stmt.period, deductions,
+      method: el.querySelector("#pay-method").value,
+      reference: el.querySelector("#pay-ref").value.trim(),
+      pay_date: el.querySelector("#pay-date").value,
+      notes: el.querySelector("#pay-notes").value.trim(),
+    };
+    const btn = e.currentTarget;
+    btn.disabled = true;
+    try {
+      await api(`/api/owners/${owner.id}/payouts`, { method: "POST", body });
+      toast(L("save")); closeSheet(); go("owners");
+    } catch (err) {
+      btn.disabled = false;
+      if ((stmt.existing_payouts || []).length && await confirmSheet(L("dupPayoutAsk"), false)) {
+        try {
+          await api(`/api/owners/${owner.id}/payouts`, { method: "POST", body: { ...body, allow_duplicate: true } });
+          toast(L("save")); closeSheet(); go("owners");
+          return;
+        } catch (err2) { toast(err2.message, true); return; }
+      }
+      toast(err.message, true);
+    }
+  };
+}
+
 async function renderReports() {
   setTitle(L("reports"));
   const kind = S.cache.repKind || "summary";
@@ -1011,7 +1299,7 @@ async function renderSettings() {
         url: $("#cl-url").value.trim(), key: $("#cl-key").value.trim(),
         email: $("#cl-email").value.trim(), password: $("#cl-pass").value,
       } });
-      toast(`✓ ${L("cloud_ok") || "Sync OK"} · ${r.pulled ?? 0}/${r.pushed ?? 0}`);
+      toast(`✓ ${L("cloud_ok") || "Sync OK"} · ${r.pulled ?? 0}/${r.pushed ?? 0}${r.conflicts ? " · ⚠ " + r.conflicts : ""}`);
       go("settings");
     } catch (err) { toast(err.message, true); } finally { busy(false); }
   };
@@ -1019,7 +1307,7 @@ async function renderSettings() {
     busy(true);
     try {
       const r = await api("/api/cloud/sync", { method: "POST", body: {} });
-      toast(`✓ ${L("cloud_ok") || "Sync OK"} · ${r.pulled ?? 0}/${r.pushed ?? 0}`);
+      toast(`✓ ${L("cloud_ok") || "Sync OK"} · ${r.pulled ?? 0}/${r.pushed ?? 0}${r.conflicts ? " · ⚠ " + r.conflicts : ""}`);
       go("settings");
     } catch (err) { toast(err.message, true); } finally { busy(false); }
   };
@@ -1192,7 +1480,7 @@ async function showExitSheet() {
     b.textContent = L("exitSyncing");
     try {
       const r = await api("/api/cloud/sync", { method: "POST", body: {} });
-      toast(`✓ ${L("cloud_ok")} · ${r.pulled ?? 0}/${r.pushed ?? 0}`);
+      toast(`✓ ${L("cloud_ok")} · ${r.pulled ?? 0}/${r.pushed ?? 0}${r.conflicts ? " · ⚠ " + r.conflicts : ""}`);
       closeSheet();
       nativeExit();
     } catch (err) {
@@ -1279,3 +1567,4 @@ $("#login-lang").onclick = async () => {
 };
 
 bootLogin();
+
