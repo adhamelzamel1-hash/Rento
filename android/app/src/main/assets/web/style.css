@@ -114,6 +114,9 @@ label.lbl { pointer-events: none; }
   display: flex;
   flex-direction: column;
   padding-top: var(--safe-top);
+  position: relative;
+  overflow-x: hidden;
+  overflow-x: clip;
 }
 
 .topbar {
@@ -136,7 +139,7 @@ label.lbl { pointer-events: none; }
 .icon-btn svg { width: 20px; height: 20px; }
 .sync-pill { font-size: 11px; color: var(--muted); white-space: nowrap; }
 
-.view { flex: 1; padding: 12px 12px calc(88px + var(--safe-bottom)); max-width: 760px; margin: 0 auto; width: 100%; }
+.view { flex: 1; padding: 12px 12px calc(88px + var(--safe-bottom)); max-width: 760px; margin: 0 auto; width: 100%; touch-action: pan-y; }
 
 .bottomnav {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 20;
@@ -347,12 +350,17 @@ label.lbl { pointer-events: none; }
   background: var(--navy); border-top-color: var(--navy-line);
   backdrop-filter: none; -webkit-backdrop-filter: none;
 }
-.nav-item { color: var(--on-navy-muted); position: relative; }
+.nav-item { color: var(--on-navy-muted); position: relative; transition: color .2s ease; }
 .nav-item.active { color: var(--gold-soft); }
-.nav-item.active::before {
-  content: ""; position: absolute; top: 0; inset-inline: 22%; height: 3px;
+.nav-item.active svg { animation: navPop .3s cubic-bezier(.34, 1.56, .64, 1); }
+.bottomnav .nav-pill {
+  position: absolute; top: 0; left: 0; height: 3px; width: 34px;
   border-radius: 0 0 3px 3px; background: var(--gold);
+  box-shadow: 0 0 12px color-mix(in srgb, var(--gold) 75%, transparent);
+  pointer-events: none;
+  transition: transform .28s cubic-bezier(.22, .8, .22, 1), width .28s cubic-bezier(.22, .8, .22, 1);
 }
+@keyframes navPop { 0% { transform: scale(.8); } 55% { transform: scale(1.16); } 100% { transform: scale(1); } }
 
 .btn.primary { background: var(--navy); color: #fff; }
 .btn.primary:active { background: var(--navy-soft); }
@@ -459,3 +467,24 @@ input:focus, select:focus, textarea:focus {
 .nav-item span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 input[type="file"] { padding: 9px 10px; font-size: 14px; }
 input[type="checkbox"] { accent-color: var(--accent); }
+
+/* ---------- 4.1.2 swipe navigation ---------- */
+.view.swipe-moving {
+  will-change: transform, opacity;
+  background: var(--bg);
+  z-index: 4;
+}
+.view.swipe-page {
+  position: absolute; margin: 0;
+  background: var(--bg);
+  will-change: transform, opacity;
+  z-index: 5;
+  pointer-events: none;
+  box-shadow: 0 0 32px rgba(0, 0, 0, .35);
+}
+.view.swipe-page.incoming { z-index: 6; }
+.swipe-loading { display: grid; place-items: center; padding: 80px 0; }
+body.swiping { user-select: none; -webkit-user-select: none; }
+@media (prefers-reduced-motion: reduce) {
+  .nav-item.active svg { animation: none; }
+}

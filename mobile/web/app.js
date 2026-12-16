@@ -468,10 +468,11 @@ function nav() {
   el.innerHTML = PAGES.map((p) => `
     <button class="nav-item ${p.id === S.page ? "active" : ""}" data-page="${p.id}">
       ${p.icon}<span>${esc(L(p.id))}</span>
-    </button>`).join("");
+    </button>`).join("") + `<span class="nav-pill"></span>`;
   el.querySelectorAll(".nav-item").forEach((b) => {
-    b.onclick = () => { location.hash = `#/${b.dataset.page}`; };
+    b.onclick = () => { if (swipeSession) return; location.hash = `#/${b.dataset.page}`; };
   });
+  moveNavPill(false);
 }
 
 function setTitle(title) { $("#page-title").textContent = title; }
@@ -520,6 +521,229 @@ window.addEventListener("hashchange", () => {
   const page = currentRoute();
   if (S.user) go(page);
 });
+
+/* ------------------------------------------------------------------ swipe navigation */
+
+const SWIPE_IDS = PAGES.map((p) => p.id);
+const SWIPE_EASE = "cubic-bezier(.22,.8,.22,1)";
+let swipeSession = null;
+
+function moveNavPill(animate = true) {
+  const navEl = $("#bottomnav");
+  const pill = navEl && navEl.querySelector(".nav-pill");
+  const active = navEl && navEl.querySelector(".nav-item.active");
+  if (!pill || !active) return;
+  const nr = navEl.getBoundingClientRect();
+  const ar = active.getBoundingClientRect();
+  if (!ar.width) return;
+  const w = Math.max(24, Math.min(ar.width * 0.46, 46));
+  if (!animate) pill.style.transition = "none";
+  pill.style.width = `${w}px`;
+  pill.style.transform = `translate3d(${ar.left - nr.left + (ar.width - w) / 2}px,0,0)`;
+  if (!animate) requestAnimationFrame(() => { pill.style.transition = ""; });
+}
+
+window.addEventListener("resize", () => { if (!swipeSession) moveNavPill(false); });
+
+function swipeAllowed(target) {
+  if (!target || !target.closest) return false;
+  return !target.closest("input, textarea, select, [contenteditable='true'], .sheet, .no-swipe");
+}
+
+function swipeStart(e) {
+  if (swipeSession || !S.user || e.touches.length !== 1) return;
+  const backdrop = $("#sheet-backdrop");
+  if (backdrop && !backdrop.classList.contains("hidden")) return;
+  const t = e.touches[0];
+  const origin = t.target || e.target;
+  if (!swipeAllowed(origin)) return;
+  const view = $("#view");
+  if (!view || !view.contains(origin)) return;
+  const index = SWIPE_IDS.indexOf(currentRoute());
+  if (index < 0) return;
+  swipeSession = {
+    touchId: t.identifier, x0: t.clientX, y0: t.clientY, dx: 0,
+    locked: false, done: false, side: 0, dir: 0, target: "",
+    index, view, old: null, incoming: null, prepare: null, ready: false, failed: null,
+    prevPage: S.page, title: $("#page-title").textContent,
+    lastX: t.clientX, lastT: performance.now(), vx: 0,
+  };
+}
+
+function swipePrepare(s, target) {
+  const old = s.view;
+  const W = Math.max(window.innerWidth, 1);
+  old.id = "view-old";
+  const incoming = document.createElement("main");
+  incoming.id = "view";
+  incoming.className = "view swipe-page incoming";
+  incoming.style.top = `${old.offsetTop}px`;
+  incoming.style.left = `${old.offsetLeft}px`;
+  incoming.style.width = `${old.offsetWidth}px`;
+  incoming.style.minHeight = `${old.offsetHeight}px`;
+  incoming.style.transform = `translate3d(${s.side * W}px,0,0) scale(.97)`;
+  incoming.style.opacity = "0.65";
+  incoming.innerHTML = `<div class="swipe-loading"><div class="spinner"></div></div>`;
+  old.parentNode.appendChild(incoming);
+  s.old = old;
+  s.incoming = incoming;
+  S.page = target;
+  s.prepare = (async () => {
+    try {
+      await RENDER[target]();
+      s.ready = true;
+    } catch (err) {
+      s.failed = err;
+    }
+  })();
+}
+
+function swipePaint(s, dx) {
+  const W = Math.max(window.innerWidth, 1);
+  const v = s.view;
+  if (!s.incoming) {
+    v.style.transform = `translate3d(${dx * 0.3}px,0,0)`;
+    v.style.opacity = "";
+    return;
+  }
+  const mx = Math.max(-W, Math.min(W, dx));
+  const p = Math.min(1, Math.abs(mx) / W);
+  v.style.transform = `translate3d(${mx * (1 - 0.05 * p)}px,0,0) scale(${1 - 0.03 * p})`;
+  v.style.opacity = String(1 - 0.2 * p);
+  s.incoming.style.transform = `translate3d(${s.side * W + mx}px,0,0) scale(${0.97 + 0.03 * p})`;
+  s.incoming.style.opacity = String(0.65 + 0.35 * p);
+}
+
+function swipeMove(e) {
+  const s = swipeSession;
+  if (!s || s.done) return;
+  if (e.touches.length > 1) { swipeCancel(); return; }
+  let t = null;
+  for (const tt of e.touches) if (tt.identifier === s.touchId) t = tt;
+  if (!t) return;
+  const dx = t.clientX - s.x0;
+  const dy = t.clientY - s.y0;
+  if (!s.locked) {
+    if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
+    if (Math.abs(dx) < Math.abs(dy) * 1.15) { swipeSession = null; return; }
+    s.locked = true;
+    s.side = dx < 0 ? 1 : -1;
+    const rtl = document.documentElement.dir === "rtl";
+    s.dir = rtl ? -s.side : s.side;
+    const targetIndex = s.index + s.dir;
+    if (targetIndex >= 0 && targetIndex < SWIPE_IDS.length) {
+      s.target = SWIPE_IDS[targetIndex];
+      swipePrepare(s, s.target);
+    }
+    document.body.classList.add("swiping");
+    s.view.classList.add("swipe-moving");
+  }
+  if (e.cancelable) e.preventDefault();
+  const now = performance.now();
+  const dt = Math.max(1, now - s.lastT);
+  s.vx = (t.clientX - s.lastX) / dt;
+  s.lastX = t.clientX; s.lastT = now;
+  s.dx = dx;
+  swipePaint(s, dx);
+}
+
+function swipeCleanup(s) {
+  const old = s.old || s.view;
+  if (old) {
+    old.id = "view";
+    old.classList.remove("swipe-moving");
+    old.style.transform = "";
+    old.style.opacity = "";
+    old.style.transition = "";
+  }
+  if (s.incoming && s.incoming.parentNode) s.incoming.parentNode.removeChild(s.incoming);
+  document.body.classList.remove("swiping");
+  S.page = s.prevPage;
+  const titleEl = $("#page-title");
+  if (titleEl && s.title != null) titleEl.textContent = s.title;
+  swipeSession = null;
+}
+
+function swipeCancel() {
+  const s = swipeSession;
+  if (!s) return;
+  if (!s.locked) { swipeSession = null; return; }
+  if (s.done) return;
+  s.done = true;
+  const W = Math.max(window.innerWidth, 1);
+  const ease = `transform .26s ${SWIPE_EASE}, opacity .26s ease`;
+  if (s.incoming) {
+    s.incoming.style.transition = ease;
+    s.incoming.style.transform = `translate3d(${s.side * W}px,0,0) scale(.97)`;
+    s.incoming.style.opacity = "0";
+  }
+  const out = s.old || s.view;
+  out.style.transition = ease;
+  out.style.transform = "translate3d(0,0,0) scale(1)";
+  out.style.opacity = "1";
+  setTimeout(() => { if (swipeSession === s) swipeCleanup(s); }, 280);
+}
+
+function swipeFinish(s) {
+  if (swipeSession !== s) return;
+  if (s.incoming) {
+    s.incoming.classList.remove("swipe-page", "incoming");
+    s.incoming.style.cssText = "";
+  }
+  if (s.old && s.old.parentNode) s.old.parentNode.removeChild(s.old);
+  document.body.classList.remove("swiping");
+  S.page = s.target;
+  S.swipeCommit = s.target;
+  location.hash = `#/${s.target}`;
+  swipeSession = null;
+  nav();
+  window.scrollTo(0, 0);
+}
+
+function swipeEnd() {
+  const s = swipeSession;
+  if (!s || s.done) return;
+  if (!s.locked) { swipeSession = null; return; }
+  const W = Math.max(window.innerWidth, 1);
+  const dx = s.dx;
+  let commit = false;
+  if (s.incoming) {
+    const going = dx < 0 ? s.vx < -0.35 : s.vx > 0.35;
+    commit = Math.abs(dx) > W * 0.22 || (going && Math.abs(dx) > 24);
+  }
+  if (!commit) { swipeCancel(); return; }
+  s.done = true;
+  const ease = `transform .3s ${SWIPE_EASE}, opacity .3s ease`;
+  const animate = () => {
+    if (swipeSession !== s) return;
+    if (s.failed || !s.ready) {
+      if (s.failed) toast(s.failed.message, true);
+      s.done = false;
+      swipeCancel();
+      return;
+    }
+    s.old.style.transition = ease;
+    s.old.style.transform = `translate3d(${-s.side * W}px,0,0) scale(.97)`;
+    s.old.style.opacity = "0";
+    s.incoming.style.transition = ease;
+    s.incoming.style.transform = "translate3d(0,0,0) scale(1)";
+    s.incoming.style.opacity = "1";
+    setTimeout(() => swipeFinish(s), 320);
+  };
+  if (s.ready || !s.prepare) animate();
+  else s.prepare.then(animate);
+}
+
+document.addEventListener("touchstart", swipeStart, { passive: true });
+document.addEventListener("touchmove", swipeMove, { passive: false });
+document.addEventListener("touchend", (e) => {
+  const s = swipeSession;
+  if (!s || s.done) return;
+  let mine = false;
+  for (const tt of e.changedTouches) if (tt.identifier === s.touchId) mine = true;
+  if (mine) swipeEnd();
+}, { passive: true });
+document.addEventListener("touchcancel", () => { if (swipeSession) swipeCancel(); }, { passive: true });
 
 /* ------------------------------------------------------------------ pages */
 

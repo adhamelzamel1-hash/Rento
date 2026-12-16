@@ -11,8 +11,8 @@ android {
         applicationId "com.rento.mobile"
         minSdk 24
         targetSdk 35
-        versionCode 42
-        versionName "4.1.1"
+        versionCode 43
+        versionName "4.1.2"
         buildConfigField "int", "PORT", "8765"
         ndkVersion "28.2.13676358"
         ndk {
