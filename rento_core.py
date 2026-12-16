@@ -3800,6 +3800,16 @@ def download_update_file(url, dest, expected_size=None, expected_digest=None,
         raise
 
 
+_PYI_ENV_VARS = ("_PYI_ARCHIVE_FILE", "_PYI_APPLICATION_HOME_DIR", "_PYI_PARENT_PROCESS_LEVEL",
+                 "_PYI_SPLASH_IPC", "_MEIPASS", "_MEIPASS2")
+
+
+def update_child_env(env=None):
+    """Environment for the update helper/restarted exe, without this process's PyInstaller extraction vars."""
+    src = os.environ if env is None else env
+    return {k: v for k, v in src.items() if k.upper() not in _PYI_ENV_VARS}
+
+
 def update_swap_script(current_exe, new_exe):
     """Batch script that waits for the running exe to exit, replaces it, and restarts."""
     lines = [
@@ -3807,6 +3817,9 @@ def update_swap_script(current_exe, new_exe):
         "setlocal",
         f'set "NEW={new_exe}"',
         f'set "OLD={current_exe}"',
+        # Do not let the restarted exe inherit this process's PyInstaller extraction vars,
+        # otherwise it reuses our _MEI folder, which is deleted when we exit.
+    ] + [f'set "{name}="' for name in _PYI_ENV_VARS] + [
         "for /L %%i in (1,1,90) do (",
         '  move /Y "%NEW%" "%OLD%" >nul 2>&1 && goto done',
         "  ping -n 2 127.0.0.1 >nul",

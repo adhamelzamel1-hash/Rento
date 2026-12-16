@@ -184,6 +184,20 @@ class SwapScriptTest(unittest.TestCase):
         self.assertIn('del "%~f0"', text)
         self.assertIn("\r\n", text)
 
+    def test_script_clears_pyinstaller_env_before_restart(self):
+        text = core.update_swap_script(r"C:\Apps\Rento.exe", r"C:\Temp\RentoUpdate\Rento-4.2.exe")
+        start = text.index('start "" "%OLD%"')
+        for name in ("_PYI_ARCHIVE_FILE", "_PYI_APPLICATION_HOME_DIR", "_PYI_PARENT_PROCESS_LEVEL"):
+            self.assertIn(f'set "{name}="', text)
+            self.assertLess(text.index(f'set "{name}="'), start)
+
+    def test_child_env_drops_pyinstaller_vars(self):
+        env = {"PATH": "x", "_PYI_APPLICATION_HOME_DIR": r"C:\Temp\_MEI1",
+               "_PYI_ARCHIVE_FILE": r"C:\Apps\Rento.exe", "_PYI_PARENT_PROCESS_LEVEL": "1",
+               "_MEIPASS": r"C:\Temp\_MEI1", "_meipass2": "2"}
+        out = core.update_child_env(env)
+        self.assertEqual(out, {"PATH": "x"})
+
 
 class MobileServiceTest(unittest.TestCase):
     def test_update_check_uses_core_and_wraps_errors(self):

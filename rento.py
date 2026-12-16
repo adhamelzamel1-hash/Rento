@@ -21,7 +21,7 @@ from rento_core import _parse_sort_key
 UI_OK = "#15803D"
 UI_WARN = "#B45309"
 UI_DANGER = "#B91C1C"
-DESKTOP_VERSION = "4.1.1"
+DESKTOP_VERSION = "4.1.2"
 
 
 def sync_runtime_settings():
@@ -2252,7 +2252,7 @@ class RPMSApp:
         try:
             flags = getattr(subprocess, "CREATE_NO_WINDOW", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
             subprocess.Popen(["cmd", "/c", script], cwd=os.path.dirname(current),
-                             creationflags=flags, close_fds=True)
+                             creationflags=flags, close_fds=True, env=update_child_env())
         except Exception as exc:
             if set_status: set_status(t("update_failed") % exc)
             messagebox.showerror(t("app_update"), t("update_failed") % exc, parent=self.root)

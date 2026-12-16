@@ -71,6 +71,7 @@ An Arabic/English property-management app for Windows and Android sharing one ac
 - **الملاك والصرفيات**: اربط كل عقار بمالك ونسبة عمولة، وكشف شهري بالمحصل فعليًا ناقص العمولة وخصومات يدوية، مع تسجيل الصرفية (نقدي/تحويل/شيك) وكشف PDF للمالك.
 - على أندرويد: دخول بكلمة المرور فقط، فتح بالبصمة، ملء الشاشة، مشاركة التقارير عبر واتساب، أزرار اتصال وواتساب من كارت المستأجر، تحديث التطبيق من داخل الإعدادات، وعند الخروج يسألك: **مزامنة وخروج أم خروج بدون مزامنة**.
 - **تحديث من داخل التطبيق على المنصتين**: ويندوز وأندرويد يتحققان من أحدث إصدار على GitHub وينزّلانه ويثبّتانه بزر واحد من شاشة الإعدادات.
+- **إصلاح في 4.1.2**: بعد التحديث التلقائي من داخل التطبيق على ويندوز كان التطبيق المُعاد تشغيله يورث مجلد التشغيل المؤقت القديم ويعرض خطأ «Failed to load Python DLL … python313.dll»؛ الآن يُعاد التشغيل ببيئة نظيفة بدون هذا الخطأ.
 - **الجديد في 4.1.1**: متابعة تحصيل أقوى (فلترة بالعقار + بحث فوري، وتسجيل ملاحظة المتابعة وتاريخ وعد الدفع وعدد التذكيرات)، تقرير أعمار الديون (1-30 / 31-60 / 61-90 / أكثر من 90 يومًا) مع تصدير PDF وExcel، استيراد Excel/CSV لجميع البيانات مع معاينة قبل الحفظ (بما فيها الأرصدة الافتتاحية)، صفحة تذاكر الصيانة وتنبيه العقود المنتهية على أندرويد، ونسخ احتياطي تلقائي يومي مع استرجاع آمن ينسخ نسخة أمان قبل الاستبدال على ويندوز وأندرويد.
 
 ## التحديث من داخل التطبيق (أندرويد وويندوز)
@@ -114,6 +115,7 @@ An Arabic/English property-management app for Windows and Android sharing one ac
 | 4.0 | أندرويد | سؤال «مزامنة وخروج» عند مغادرة التطبيق، وتجديد عدة عقود بتحديد أي بطاقات، وإصلاح أزرار التأكيد (تجديد/حذف/سبب الإلغاء) التي كانت لا تنفّذ، ولقطات وشرح إعداد Supabase في README |
 | 4.0 | ويندوز | تجديد عدة عقود بتحديد أكثر من سطر في شاشة العقود (Ctrl أو Shift)، مع رسالة تأكيد وملخص للنتيجة، ولقطات سطح المكتب في README |
 | 4.1 | ويندوز وأندرويد | لوحة تحصيل يومية مع تفاصيل الإيجارات المحصّلة والمتأخرة والمستحقة خلال ٧ أيام والمطلوبة للمتابعة، حساب المستأجر بالرصيد والعقود والسجل، تسجيل دفعات سريع مع الدفعات الجزئية ومنع التكرار، معاينة تذكير واتساب، تقسيم الصلاحيات وتقوية أمان أندرويد، معالجة تعارضات المزامنة، مستحقات المالكين وكشوفهم، تحديث التطبيق من داخل الإعدادات على ويندوز وأندرويد من GitHub، وإصلاح اتجاه الأقواس في تقارير PDF العربية |
+| 4.1.2 | ويندوز | إصلاح خطأ «Failed to load Python DLL» بعد التحديث التلقائي من داخل التطبيق (التطبيق المُعاد تشغيله كان يرث مجلد التشغيل المؤقت القديم) |
 | 4.1.1 | ويندوز وأندرويد | توضيح القسط «قسط 1 من 2» وإجمالي متبقي العقد في المتابعة؛ ملاحظات المتابعة (وعد الدفع، عدد التذكيرات، آخر تواصل) وفلترة المتابعة بالعقار مع بحث فوري؛ تقرير أعمار الديون مع PDF وExcel؛ استيراد Excel/CSV بالمعاينة قبل الحفظ شاملة الأرصدة الافتتاحية؛ تذاكر الصيانة وتنبيه انتهاء العقود على أندرويد؛ نسخ احتياطي تلقائي يومي واسترجاع آمن بنسخة أمان على المنصتين |
 
 مصدر نسخ سطح المكتب الأصلية (قبل 3.0) محفوظ في `Rento-Desktop-History.zip`. ملفات APK المنشورة متاحة من صفحة **Releases**. نسخة سطح المكتب 3.0 متاحة أيضًا كإصدار.
@@ -173,6 +175,7 @@ gradle assembleDebug
 - **Owners & payouts**: link each property to an owner with a commission %, monthly statement of actual collections minus commission and manual deductions, payout recording (cash/transfer/cheque) and an owner statement PDF.
 - On Android: password-only login, fingerprint unlock, full screen, share reports to WhatsApp, call and WhatsApp buttons on the tenant card, in-app update from Settings, and on exit the app asks: **sync and leave, or leave without syncing**.
 - **In-app updates on both platforms**: Windows and Android check GitHub for the latest release and download and install it with one button in Settings.
+- **Fixed in 4.1.2**: after an in-app automatic update on Windows, the restarted app inherited the old temporary runtime folder and showed "Failed to load Python DLL … python313.dll"; the restarted app now launches with a clean environment and no error.
 - **New in 4.1.1**: stronger collection follow-up (filter by property + instant search, follow-up note, promised payment date and reminder count), overdue aging report (1-30 / 31-60 / 61-90 / 90+ days) with PDF and Excel export, Excel/CSV import for all data sets with preview before saving (including opening balances), mobile maintenance tickets page and contract-expiry alert, and automatic daily backups with safe restore that keeps a pre-restore safety copy on Windows and Android.
 
 ## In-app updates (Android & Windows)
@@ -216,6 +219,7 @@ Sync is optional. These steps are done once per project:
 | 4.0 | Android | "Sync and leave" prompt on exit, multi-select bulk contract renewal, fixed confirm buttons (renew/delete/void reason) that silently did nothing, and demo screenshots plus Supabase setup guide in the README |
 | 4.0 | Windows | Renew multiple contracts by selecting several rows with Ctrl or Shift on the Contracts page, with a confirmation and a result summary; desktop screenshots in the README |
 | 4.1 | Windows & Android | Daily collection dashboard with rent collected, overdue, due within 7 days and needs-follow-up drill-downs; tenant account page with balance, contracts and timeline; fast payment recording with partial payments, duplicate/stale guards and WhatsApp reminder preview; role-based authorization and Android hardening; sync conflict handling; owner statements and payouts; in-app update from GitHub in Settings on Windows and Android; fixed reversed parentheses in Arabic PDF reports |
+| 4.1.2 | Windows | Fix "Failed to load Python DLL" error after in-app automatic update (the restarted app inherited the old temporary runtime folder) |
 | 4.1.1 | Windows & Android | Clearer installment labels ("Installment 1 of 2") and contract remaining total in follow-up; follow-up notes (promised date, reminder count, last contact) and property filter with instant search; overdue aging report with PDF and Excel; Excel/CSV import with preview before saving including opening balances; mobile maintenance tickets and contract-expiry alert; daily automatic backups and safe restore with a pre-restore safety copy on both platforms |
 
 Source of the original desktop releases (pre-3.0) is kept in `Rento-Desktop-History.zip`. Published APKs are available on the **Releases** page. Desktop version 3.0 is also available as a release.
