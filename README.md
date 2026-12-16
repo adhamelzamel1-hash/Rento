@@ -18,20 +18,22 @@ An Arabic/English property-management app for Windows and Android sharing one ac
   <tr>
     <td align="center"><img src="docs/screenshots/01-login.png" width="220" alt="تسجيل الدخول Login"><br>تسجيل الدخول · Login</td>
     <td align="center"><img src="docs/screenshots/02-dashboard.png" width="220" alt="لوحة التحكم Dashboard"><br>لوحة التحكم · Dashboard</td>
-    <td align="center"><img src="docs/screenshots/04-properties.png" width="220" alt="العقارات Properties"><br>العقارات والوحدات · Properties</td>
+    <td align="center"><img src="docs/screenshots/03-tenant-account.png" width="220" alt="حساب المستأجر Tenant account"><br>حساب المستأجر · Tenant account</td>
   </tr>
   <tr>
+    <td align="center"><img src="docs/screenshots/04-properties.png" width="220" alt="العقارات Properties"><br>العقارات والوحدات · Properties</td>
     <td align="center"><img src="docs/screenshots/04-tenants.png" width="220" alt="المستأجرون Tenants"><br>المستأجرون · Tenants</td>
     <td align="center"><img src="docs/screenshots/05-contracts.png" width="220" alt="العقود Contracts"><br>العقود · Contracts</td>
-    <td align="center"><img src="docs/screenshots/06-contracts-bulk.png" width="220" alt="تجديد عدة عقود Bulk renew"><br>تجديد عدة عقود · Bulk renew</td>
   </tr>
   <tr>
+    <td align="center"><img src="docs/screenshots/06-contracts-bulk.png" width="220" alt="تجديد عدة عقود Bulk renew"><br>تجديد عدة عقود · Bulk renew</td>
     <td align="center"><img src="docs/screenshots/06b-contract-detail.png" width="220" alt="تفاصيل العقد Contract detail"><br>تفاصيل العقد والجدول · Contract detail</td>
     <td align="center"><img src="docs/screenshots/04-payments.png" width="220" alt="المدفوعات Payments"><br>المدفوعات · Payments</td>
-    <td align="center"><img src="docs/screenshots/07-reports.png" width="220" alt="التقارير Reports"><br>التقارير · Reports</td>
   </tr>
   <tr>
+    <td align="center"><img src="docs/screenshots/07-reports.png" width="220" alt="التقارير Reports"><br>التقارير · Reports</td>
     <td align="center"><img src="docs/screenshots/08-settings.png" width="220" alt="الإعدادات Settings"><br>الإعدادات · Settings</td>
+    <td align="center"><img src="docs/screenshots/09-update.png" width="220" alt="تحديث التطبيق App update"><br>تحديث التطبيق · App update</td>
   </tr>
 </table>
 
@@ -50,6 +52,9 @@ An Arabic/English property-management app for Windows and Android sharing one ac
     <td align="center"><img src="docs/screenshots/pc-01-login.png" width="420" alt="تسجيل الدخول Login"><br>تسجيل الدخول · Login</td>
     <td align="center"><img src="docs/screenshots/pc-05-reports.png" width="420" alt="التقارير Reports"><br>التقارير · Reports</td>
   </tr>
+  <tr>
+    <td colspan="2" align="center"><img src="docs/screenshots/pc-07-update.png" width="420" alt="تحديث التطبيق App update"><br>التحديث من داخل التطبيق · In-app update</td>
+  </tr>
 </table>
 
 ---
@@ -65,10 +70,16 @@ An Arabic/English property-management app for Windows and Android sharing one ac
 - تجديد عقد واحد، أو **تجديد عدة عقود دفعة واحدة** بتحديد أي بطاقات تريدها من صفحة العقود.
 - **الملاك والصرفيات**: اربط كل عقار بمالك ونسبة عمولة، وكشف شهري بالمحصل فعليًا ناقص العمولة وخصومات يدوية، مع تسجيل الصرفية (نقدي/تحويل/شيك) وكشف PDF للمالك.
 - على أندرويد: دخول بكلمة المرور فقط، فتح بالبصمة، ملء الشاشة، مشاركة التقارير عبر واتساب، أزرار اتصال وواتساب من كارت المستأجر، تحديث التطبيق من داخل الإعدادات، وعند الخروج يسألك: **مزامنة وخروج أم خروج بدون مزامنة**.
+- **تحديث من داخل التطبيق على المنصتين**: ويندوز وأندرويد يتحققان من أحدث إصدار على GitHub وينزّلانه ويثبّتانه بزر واحد من شاشة الإعدادات.
 
-## التحديث من داخل التطبيق (أندرويد)
+## التحديث من داخل التطبيق (أندرويد وويندوز)
 
-من **الإعدادات ← تحديث التطبيق ← التحقق من التحديث**: يقرأ التطبيق أحدث إصدار منشور هنا على GitHub (Releases)، وإذا وُجد إصدار أحدث ينزّل ملف APK ويفتح شاشة التثبيت مباشرة. أول مرة قد يطلب النظام السماح بالتركيب من هذا التطبيق.
+من **الإعدادات ← تحديث التطبيق ← التحقق من التحديث**:
+
+- **أندرويد**: يقرأ التطبيق أحدث إصدار منشور هنا على GitHub (Releases)، وإذا وُجد إصدار أحدث ينزّل ملف APK ويتحقق من الحجم والبصمة ثم يفتح شاشة التثبيت مباشرة. أول مرة قد يطلب النظام السماح بالتركيب من هذا التطبيق.
+- **ويندوز**: يقرأ التطبيق أحدث إصدار على GitHub، ينزّل ملف EXE ويتحقق من الحجم والبصمة (SHA-256) ثم يستبدل النسخة الحالية ويعيد تشغيل التطبيق تلقائيًا. إن كان مجلد التطبيق غير قابل للكتابة يحفظ الملف ويعرض مكانه للتشغيل اليدوي.
+
+كل منصة تختار ملفها المناسب فقط (`.apk` لأندرويد و`.exe` لويندوز)، وتتجاهل المسودات والإصدارات التجريبية. لإصدار نسخة جديدة انشر Release على GitHub بوسم الإصدار (مثل `v4.2.0` أو `android-v4.2`) وارفع الملف التنفيذي المناسب كأصل (asset) في الإصدار.
 
 ## إعداد المزامنة السحابية (Supabase)
 
@@ -101,7 +112,7 @@ An Arabic/English property-management app for Windows and Android sharing one ac
 | 3.9 | أندرويد | المزامنة السحابية تتذكر رابط المشروع والمفتاح والبريد، وكلمة المرور محفوظة مشفّرة بمفتاح الجهاز (Android Keystore) |
 | 4.0 | أندرويد | سؤال «مزامنة وخروج» عند مغادرة التطبيق، وتجديد عدة عقود بتحديد أي بطاقات، وإصلاح أزرار التأكيد (تجديد/حذف/سبب الإلغاء) التي كانت لا تنفّذ، ولقطات وشرح إعداد Supabase في README |
 | 4.0 | ويندوز | تجديد عدة عقود بتحديد أكثر من سطر في شاشة العقود (Ctrl أو Shift)، مع رسالة تأكيد وملخص للنتيجة، ولقطات سطح المكتب في README |
-| 4.1 | ويندوز وأندرويد | لوحة تحصيل يومية مع تفاصيل الإيجارات المحصّلة والمتأخرة والمستحقة خلال ٧ أيام والمطلوبة للمتابعة، حساب المستأجر بالرصيد والعقود والسجل، تسجيل دفعات سريع مع الدفعات الجزئية ومنع التكرار، معاينة تذكير واتساب، تقسيم الصلاحيات وتقوية أمان أندرويد، معالجة تعارضات المزامنة، ومستحقات المالكين وكشوفهم |
+| 4.1 | ويندوز وأندرويد | لوحة تحصيل يومية مع تفاصيل الإيجارات المحصّلة والمتأخرة والمستحقة خلال ٧ أيام والمطلوبة للمتابعة، حساب المستأجر بالرصيد والعقود والسجل، تسجيل دفعات سريع مع الدفعات الجزئية ومنع التكرار، معاينة تذكير واتساب، تقسيم الصلاحيات وتقوية أمان أندرويد، معالجة تعارضات المزامنة، مستحقات المالكين وكشوفهم، تحديث التطبيق من داخل الإعدادات على ويندوز وأندرويد من GitHub، وإصلاح اتجاه الأقواس في تقارير PDF العربية |
 
 مصدر نسخ سطح المكتب الأصلية (قبل 3.0) محفوظ في `Rento-Desktop-History.zip`. ملفات APK المنشورة متاحة من صفحة **Releases**. نسخة سطح المكتب 3.0 متاحة أيضًا كإصدار.
 
@@ -159,10 +170,16 @@ gradle assembleDebug
 - Renew one contract, or **renew several contracts at once** by picking any cards on the Contracts page.
 - **Owners & payouts**: link each property to an owner with a commission %, monthly statement of actual collections minus commission and manual deductions, payout recording (cash/transfer/cheque) and an owner statement PDF.
 - On Android: password-only login, fingerprint unlock, full screen, share reports to WhatsApp, call and WhatsApp buttons on the tenant card, in-app update from Settings, and on exit the app asks: **sync and leave, or leave without syncing**.
+- **In-app updates on both platforms**: Windows and Android check GitHub for the latest release and download and install it with one button in Settings.
 
-## In-app updates (Android)
+## In-app updates (Android & Windows)
 
-Go to **Settings → App update → Check for update**: the app reads the latest version published here on GitHub (Releases) and, if newer, downloads the APK and opens the install screen directly. On the first install you may need to allow installing from this app.
+Go to **Settings → App update → Check for update**:
+
+- **Android**: the app reads the latest version published here on GitHub (Releases) and, if newer, downloads the APK, verifies its size and digest, and opens the install screen directly. On the first install you may need to allow installing from this app.
+- **Windows**: the app reads the latest GitHub release, downloads the EXE, verifies its size and SHA-256 digest, then replaces the running executable and restarts the app automatically. If the app folder is not writable, it keeps the downloaded file and shows where it is for a manual launch.
+
+Each platform picks only its own asset type (`.apk` for Android, `.exe` for Windows) and ignores drafts and prereleases. To ship a new version, publish a GitHub Release with a version tag (for example `v4.2.0` or `android-v4.2`) and upload the matching executable as an asset.
 
 ## Cloud sync setup (Supabase)
 
@@ -195,7 +212,7 @@ Sync is optional. These steps are done once per project:
 | 3.9 | Android | Cloud sync remembers project URL, key and e-mail; password stored encrypted with the device key (Android Keystore) |
 | 4.0 | Android | "Sync and leave" prompt on exit, multi-select bulk contract renewal, fixed confirm buttons (renew/delete/void reason) that silently did nothing, and demo screenshots plus Supabase setup guide in the README |
 | 4.0 | Windows | Renew multiple contracts by selecting several rows with Ctrl or Shift on the Contracts page, with a confirmation and a result summary; desktop screenshots in the README |
-| 4.1 | Windows & Android | Daily collection dashboard with rent collected, overdue, due within 7 days and needs-follow-up drill-downs; tenant account page with balance, contracts and timeline; fast payment recording with partial payments, duplicate/stale guards and WhatsApp reminder preview; role-based authorization and Android hardening; sync conflict handling; owner statements and payouts |
+| 4.1 | Windows & Android | Daily collection dashboard with rent collected, overdue, due within 7 days and needs-follow-up drill-downs; tenant account page with balance, contracts and timeline; fast payment recording with partial payments, duplicate/stale guards and WhatsApp reminder preview; role-based authorization and Android hardening; sync conflict handling; owner statements and payouts; in-app update from GitHub in Settings on Windows and Android; fixed reversed parentheses in Arabic PDF reports |
 
 Source of the original desktop releases (pre-3.0) is kept in `Rento-Desktop-History.zip`. Published APKs are available on the **Releases** page. Desktop version 3.0 is also available as a release.
 

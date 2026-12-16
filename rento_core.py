@@ -842,7 +842,19 @@ TRANSLATIONS["ar"].update({
     "period_invalid": "الفترة غير صحيحة. استخدم YYYY-MM",
     "no_owner": "بدون مالك", "opt_نقدي": "نقدي", "opt_تحويل بنكي": "تحويل بنكي",
     "opt_شيك": "شيك", "opt_قيد الصرف": "قيد الصرف", "opt_تم الصرف": "تم الصرف",
-
+    "app_update": "تحديث التطبيق",
+    "update_hint": "يتحقق من أحدث إصدار منشور على GitHub ثم ينزّله ويثبّته.",
+    "update_check_btn": "التحقق من التحديث",
+    "update_install_btn": "تنزيل التحديث وتثبيته",
+    "update_checking": "جارٍ التحقق من التحديثات...",
+    "update_available": "يتوفر إصدار جديد: v%s",
+    "update_current": "أنت على أحدث إصدار (v%s)",
+    "update_downloading": "جارٍ تنزيل التحديث... %s",
+    "update_ready": "تم تنزيل التحديث. سيعاد تشغيل التطبيق لتثبيته.",
+    "update_failed": "فشل التحديث: %s",
+    "update_saved_manual": "تم تنزيل التحديث في:\n%s\nشغّله يدوياً لاستبدال النسخة الحالية.",
+    "update_no_permission": "تم تنزيل التحديث في:\n%s\nلكن مجلد التطبيق غير قابل للكتابة. شغّل التحديث من مكانه أو انقل التطبيق لمجلد آخر.",
+    "update_bad_file": "الملف الذي تم تنزيله ليس برنامجاً صالحاً.",
 })
 TRANSLATIONS["en"].update({
     "rent_collected": "Rent collected",
@@ -897,6 +909,19 @@ TRANSLATIONS["en"].update({
     "audit_إضافة مالك": "Add owner", "audit_تعديل مالك": "Edit owner",
     "audit_حذف مالك": "Delete owner", "audit_تسجيل صرفية مالك": "Record owner payout",
     "audit_حذف صرفية مالك": "Delete owner payout",
+    "app_update": "App update",
+    "update_hint": "Checks GitHub for the latest published release, then downloads and installs it.",
+    "update_check_btn": "Check for update",
+    "update_install_btn": "Download & install update",
+    "update_checking": "Checking for updates...",
+    "update_available": "New version available: v%s",
+    "update_current": "You are on the latest version (v%s)",
+    "update_downloading": "Downloading update... %s",
+    "update_ready": "Update downloaded. The app will restart to finish installing.",
+    "update_failed": "Update failed: %s",
+    "update_saved_manual": "The update was downloaded to:\n%s\nRun it manually to replace the current version.",
+    "update_no_permission": "The update was downloaded to:\n%s\nBut the app folder is not writable. Run the update from there or move the app to a writable folder.",
+    "update_bad_file": "The downloaded file is not a valid application.",
 })
 
 def t(key): return TRANSLATIONS.get(CURRENT_LANG, TRANSLATIONS["ar"]).get(key, key)
@@ -3415,6 +3440,139 @@ def vat_report_data(year=None):
 # ============================================================
 SYNC_DEFAULT_URL = "https://aqpvssgnkgizlcvevyvr.supabase.co"
 SYNC_DEFAULT_KEY = ""
+
+# ============================================================
+#  تحديث التطبيق من GitHub · GitHub Releases updater
+# ============================================================
+UPDATE_REPO = "adhamelzamel1-hash/Rento"
+UPDATE_RELEASES_URL = f"https://api.github.com/repos/{UPDATE_REPO}/releases?per_page=30"
+
+
+def version_parts(text):
+    """Return the numeric version components found in a tag/version string."""
+    return tuple(int(x) for x in re.findall(r"\d+", str(text or ""))[:3])
+
+
+def version_tuple(text):
+    """Comparable 3-part version tuple; 4.1 and 4.1.0 compare equal."""
+    parts = version_parts(text)
+    if not parts:
+        return (0, 0, 0)
+    return parts + (0,) * (3 - len(parts))
+
+
+def select_update_release(releases, current_version, asset_ext):
+    """Pick the newest non-draft, non-prerelease GitHub release that ships asset_ext."""
+    ext = str(asset_ext or "").lower()
+    best = None
+    for rel in releases if isinstance(releases, list) else []:
+        if not isinstance(rel, dict) or rel.get("draft") or rel.get("prerelease"):
+            continue
+        asset = next((a for a in (rel.get("assets") or [])
+                      if isinstance(a, dict) and str(a.get("name", "")).lower().endswith(ext)), None)
+        if not asset:
+            continue
+        parts = version_parts(rel.get("tag_name"))
+        if not parts:
+            continue
+        ver = version_tuple(rel.get("tag_name"))
+        if best is None or ver > best[0]:
+            best = (ver, parts, rel, asset)
+    current = version_tuple(current_version)
+    if not best:
+        return {"current": str(current_version), "latest": None, "available": False}
+    ver, parts, rel, asset = best
+    return {
+        "current": str(current_version),
+        "latest": ".".join(str(x) for x in parts),
+        "available": ver > current,
+        "url": asset.get("browser_download_url"),
+        "name": asset.get("name"),
+        "size": asset.get("size"),
+        "digest": asset.get("digest"),
+        "url_page": rel.get("html_url"),
+        "notes": (rel.get("body") or "")[:4000],
+    }
+
+
+def github_update_info(current_version, asset_ext, api_url=None, user_agent="Rento"):
+    """Fetch GitHub releases and return the update status for the given asset type."""
+    req = urllib.request.Request(api_url or UPDATE_RELEASES_URL, headers={
+        "User-Agent": user_agent,
+        "Accept": "application/vnd.github+json",
+    })
+    with urllib.request.urlopen(req, timeout=15) as resp:
+        releases = json.loads(resp.read().decode("utf-8"))
+    return select_update_release(releases, current_version, asset_ext)
+
+
+def download_update_file(url, dest, expected_size=None, expected_digest=None,
+                         progress=None, timeout=60):
+    """Download url to dest atomically, verifying size/sha256 when provided."""
+    os.makedirs(os.path.dirname(os.path.abspath(dest)), exist_ok=True)
+    part = dest + ".part"
+    req = urllib.request.Request(url, headers={
+        "User-Agent": "Rento",
+        "Accept": "application/octet-stream",
+    })
+    sha_expected = None
+    if expected_digest and str(expected_digest).lower().startswith("sha256:"):
+        sha_expected = str(expected_digest).split(":", 1)[1].strip().lower()
+    h = hashlib.sha256()
+    got = 0
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp, open(part, "wb") as out:
+            total = expected_size or 0
+            if not total:
+                try:
+                    total = int(resp.headers.get("Content-Length") or 0)
+                except (TypeError, ValueError, AttributeError):
+                    total = 0
+            while True:
+                chunk = resp.read(65536)
+                if not chunk:
+                    break
+                out.write(chunk)
+                h.update(chunk)
+                got += len(chunk)
+                if progress:
+                    try:
+                        progress(got, total)
+                    except Exception:
+                        pass
+        if expected_size and got != expected_size:
+            raise ValueError(f"size mismatch: got {got}, expected {expected_size}")
+        if sha_expected and h.hexdigest().lower() != sha_expected:
+            raise ValueError("checksum mismatch")
+        os.replace(part, dest)
+        return dest
+    except Exception:
+        try:
+            if os.path.exists(part):
+                os.remove(part)
+        except OSError:
+            pass
+        raise
+
+
+def update_swap_script(current_exe, new_exe):
+    """Batch script that waits for the running exe to exit, replaces it, and restarts."""
+    lines = [
+        "@echo off",
+        "setlocal",
+        f'set "NEW={new_exe}"',
+        f'set "OLD={current_exe}"',
+        "for /L %%i in (1,1,90) do (",
+        '  move /Y "%NEW%" "%OLD%" >nul 2>&1 && goto done',
+        "  ping -n 2 127.0.0.1 >nul",
+        ")",
+        "goto :eof",
+        ":done",
+        'start "" "%OLD%"',
+        'del "%~f0"',
+        "",
+    ]
+    return "\r\n".join(lines)
 
 # ============================================================
 #  الملاك وصرفياتهم · Owners & payouts

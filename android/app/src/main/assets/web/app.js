@@ -1602,8 +1602,14 @@ async function renderSettings() {
         const b = $("#upd-install");
         b.classList.remove("hidden");
         b.onclick = () => {
-          window.__updateDone = () => { toast(L("upd_ready")); };
-          window.__updateFail = (m) => { toast(`${L("upd_failed")}: ${m}`, true); };
+          window.__updateDone = () => {
+            $("#upd-status").textContent = L("upd_ready");
+            toast(L("upd_ready"));
+          };
+          window.__updateFail = (m) => {
+            $("#upd-status").textContent = L("upd_failed");
+            toast(`${L("upd_failed")}: ${m}`, true);
+          };
           if (window.RentoApp && window.RentoApp.installUpdate) {
             $("#upd-status").textContent = L("upd_downloading");
             window.RentoApp.installUpdate(r.url, r.name || "Rento-update.apk");

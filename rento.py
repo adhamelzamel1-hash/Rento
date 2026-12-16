@@ -5,6 +5,7 @@ export helpers live in rento_core.py, which also runs inside the Android app.
 """
 import tkinter as tk
 import tkinter.font as tkfont
+import tempfile
 from tkinter import ttk, messagebox, filedialog, simpledialog
 
 try:
@@ -20,6 +21,7 @@ from rento_core import _parse_sort_key
 UI_OK = "#15803D"
 UI_WARN = "#B45309"
 UI_DANGER = "#B91C1C"
+DESKTOP_VERSION = "4.1"
 
 
 def sync_runtime_settings():
@@ -1942,6 +1944,169 @@ class RPMSApp:
             cb = tk.Button(f, text=f"☁️ {t('cloud_sync')}", command=self.cloud_sync_ui, bg=TH["cyan"], fg="white", font=("Segoe UI", get_font_size(11), "bold"), pady=9, bd=0, cursor="hand2")
             cb.pack(fill="x", pady=(12, 0))
             cb.bind("<Enter>", lambda e: cb.config(bg=TH["cyan_hover"])); cb.bind("<Leave>", lambda e: cb.config(bg=TH["cyan"]))
+
+        # تحديث التطبيق من GitHub
+        upd_side = "right" if CURRENT_LANG == "ar" else "left"
+        tk.Frame(f, bg=TH["border"], height=1).pack(fill="x", pady=(24, 16))
+        upd_head = tk.Frame(f, bg=TH["card"]); upd_head.pack(fill="x")
+        tk.Label(upd_head, text=f"🔄 {t('app_update')}", bg=TH["card"], fg=TH["text2"],
+                 font=("Segoe UI", get_font_size(11), "bold"), anchor=anchor_dir).pack(side=upd_side)
+        tk.Label(upd_head, text=f"v{DESKTOP_VERSION}", bg=TH["input"], fg=TH["muted"], padx=8, pady=2,
+                 font=("Segoe UI", get_font_size(9), "bold")).pack(side="left" if upd_side == "right" else "right")
+        tk.Label(f, text=t("update_hint"), bg=TH["card"], fg=TH["muted"], wraplength=860,
+                 justify="right" if CURRENT_LANG == "ar" else "left",
+                 font=("Segoe UI", get_font_size(9))).pack(anchor=anchor_dir, pady=(4, 8))
+        upd_status = tk.StringVar(value="")
+        tk.Label(f, textvariable=upd_status, bg=TH["card"], fg=TH["text2"], wraplength=860,
+                 justify="right" if CURRENT_LANG == "ar" else "left",
+                 font=("Segoe UI", get_font_size(10), "bold")).pack(anchor=anchor_dir, pady=(0, 8))
+        upd_btns = tk.Frame(f, bg=TH["card"]); upd_btns.pack(fill="x")
+        upd_check_btn = tk.Button(upd_btns, text=f"⬇️ {t('update_check_btn')}", bg=TH["btn2"], fg=TH["text"],
+                                  font=("Segoe UI", get_font_size(10), "bold"), pady=8, padx=14, bd=0, cursor="hand2")
+        upd_check_btn.pack(side=upd_side, padx=6)
+        upd_install_btn = tk.Button(upd_btns, text=f"🚀 {t('update_install_btn')}", bg=UI_OK, fg="white",
+                                    font=("Segoe UI", get_font_size(10), "bold"), pady=8, padx=14, bd=0, cursor="hand2")
+        upd_state = {"info": None, "busy": False, "progress_text": ""}
+
+        def upd_alive():
+            try: return bool(upd_check_btn.winfo_exists())
+            except tk.TclError: return False
+
+        def set_update_buttons(check=True, install=False):
+            upd_check_btn.config(state="normal" if check and not upd_state["busy"] else "disabled")
+            if install and upd_state["info"]:
+                if not upd_install_btn.winfo_ismapped():
+                    upd_install_btn.pack(side=upd_side, padx=6)
+            else:
+                upd_install_btn.pack_forget()
+
+        def start_update_install():
+            info = upd_state["info"]
+            if not info or upd_state["busy"]:
+                return
+            raw_url = str(info.get("url") or "")
+            if not raw_url.startswith("https://"):
+                upd_status.set(t("update_failed") % t("update_bad_file"))
+                return
+            safe_name = os.path.basename(str(info.get("name") or "Rento-update.exe").replace("\\", "/"))
+            if not safe_name.lower().endswith(".exe"):
+                safe_name += ".exe"
+            dest = os.path.join(tempfile.gettempdir(), "RentoUpdate", safe_name)
+            upd_state["busy"] = True
+            upd_state["progress_text"] = ""
+            upd_status.set(t("update_downloading") % "")
+            set_update_buttons(check=False, install=False)
+
+            def on_progress(got, total):
+                if total:
+                    upd_state["progress_text"] = t("update_downloading") % f"{int(got * 100 / total)}%"
+                else:
+                    upd_state["progress_text"] = t("update_downloading") % f"{got / 1048576:.1f} MB"
+
+            def tick():
+                if not upd_state["busy"] or not upd_alive():
+                    return
+                if upd_state["progress_text"]:
+                    upd_status.set(upd_state["progress_text"])
+                try: self.root.after(200, tick)
+                except tk.TclError: pass
+            self.root.after(200, tick)
+
+            def work():
+                return download_update_file(raw_url, dest, expected_size=info.get("size"),
+                                            expected_digest=info.get("digest"), progress=on_progress)
+
+            def ok(path):
+                upd_state["busy"] = False
+                set_update_buttons(check=True, install=True)
+                try:
+                    with open(path, "rb") as fh:
+                        if fh.read(2) != b"MZ":
+                            raise ValueError(t("update_bad_file"))
+                except Exception as exc:
+                    upd_status.set(t("update_failed") % exc)
+                    set_update_buttons(check=True, install=True)
+                    messagebox.showerror(t("app_update"), t("update_failed") % exc, parent=self.root)
+                    return
+                self._launch_update(path, lambda msg: upd_status.set(msg))
+
+            def err(exc):
+                upd_state["busy"] = False
+                upd_status.set(t("update_failed") % exc)
+                set_update_buttons(check=True, install=True)
+                messagebox.showerror(t("app_update"), t("update_failed") % exc, parent=self.root)
+            self._cloud_worker(work, ok, err)
+
+        def check_update():
+            if upd_state["busy"]:
+                return
+            upd_state["busy"] = True
+            upd_state["info"] = None
+            upd_state["progress_text"] = ""
+            upd_status.set(t("update_checking"))
+            set_update_buttons(check=False, install=False)
+
+            def ok(r):
+                upd_state["busy"] = False
+                if r.get("available"):
+                    upd_state["info"] = r
+                    upd_status.set(t("update_available") % r.get("latest"))
+                    set_update_buttons(check=True, install=True)
+                else:
+                    upd_status.set(t("update_current") % DESKTOP_VERSION if r.get("latest") else t("update_hint"))
+                    set_update_buttons(check=True, install=False)
+
+            def err(exc):
+                upd_state["busy"] = False
+                upd_status.set(t("update_failed") % exc)
+                set_update_buttons(check=True, install=False)
+                messagebox.showerror(t("app_update"), t("update_failed") % exc, parent=self.root)
+            self._cloud_worker(
+                lambda: github_update_info(DESKTOP_VERSION, ".exe", user_agent="Rento-Desktop"), ok, err)
+
+        upd_check_btn.config(command=check_update)
+        upd_install_btn.config(command=start_update_install)
+
+    def _launch_update(self, downloaded_path, set_status=None):
+        if not getattr(sys, "frozen", False):
+            if set_status: set_status(t("update_saved_manual") % downloaded_path)
+            messagebox.showinfo(t("app_update"), t("update_saved_manual") % downloaded_path, parent=self.root)
+            try: open_file(os.path.dirname(downloaded_path))
+            except Exception: pass
+            return
+        current = os.path.abspath(sys.executable)
+        try:
+            probe = os.path.join(os.path.dirname(current), f".rento_update_probe_{os.getpid()}")
+            with open(probe, "wb") as fh:
+                fh.write(b"x")
+            os.remove(probe)
+        except OSError:
+            if set_status: set_status(t("update_no_permission") % downloaded_path)
+            messagebox.showwarning(t("app_update"), t("update_no_permission") % downloaded_path, parent=self.root)
+            try: open_file(os.path.dirname(downloaded_path))
+            except Exception: pass
+            return
+        script = os.path.join(tempfile.gettempdir(), "RentoUpdate", "rento_apply_update.cmd")
+        try:
+            os.makedirs(os.path.dirname(script), exist_ok=True)
+            with open(script, "w", encoding="mbcs", newline="") as fh:
+                fh.write(update_swap_script(current, downloaded_path))
+        except Exception as exc:
+            if set_status: set_status(t("update_failed") % exc)
+            messagebox.showerror(t("app_update"), t("update_failed") % exc, parent=self.root)
+            return
+        if set_status: set_status(t("update_ready"))
+        messagebox.showinfo(t("app_update"), t("update_ready"), parent=self.root)
+        try:
+            flags = getattr(subprocess, "CREATE_NO_WINDOW", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
+            subprocess.Popen(["cmd", "/c", script], cwd=os.path.dirname(current),
+                             creationflags=flags, close_fds=True)
+        except Exception as exc:
+            if set_status: set_status(t("update_failed") % exc)
+            messagebox.showerror(t("app_update"), t("update_failed") % exc, parent=self.root)
+            return
+        try: self.root.after(300, self._close_app)
+        except tk.TclError: pass
 
     # ---------- المزامنة السحابية ----------
     def _cloud_worker(self, work, on_ok, on_err):

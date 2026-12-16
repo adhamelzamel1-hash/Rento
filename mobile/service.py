@@ -37,57 +37,17 @@ except ImportError:
 
 
 APP_VERSION = "4.1-android"
-UPDATE_REPO = "adhamelzamel1-hash/Rento"
-UPDATE_API = f"https://api.github.com/repos/{UPDATE_REPO}/releases?per_page=30"
-
-
 class ApiError(Exception):
     def __init__(self, message, status=400):
         super().__init__(message)
         self.status = status
 
 
-def _version_tuple(text):
-    import re as _re
-    parts = _re.findall(r"\d+", text or "")
-    return tuple(int(x) for x in parts[:3]) if parts else ()
-
-
 def update_check():
-    import urllib.request
-    current = _version_tuple(APP_VERSION)
     try:
-        req = urllib.request.Request(UPDATE_API, headers={
-            "User-Agent": "Rento-Android",
-            "Accept": "application/vnd.github+json",
-        })
-        with urllib.request.urlopen(req, timeout=15) as resp:
-            releases = json.loads(resp.read().decode("utf-8"))
+        return core.github_update_info(APP_VERSION, ".apk", user_agent="Rento-Android")
     except Exception as exc:
         raise ApiError(f"GitHub: {exc}", 502)
-    best = None
-    for rel in releases if isinstance(releases, list) else []:
-        if rel.get("draft"):
-            continue
-        assets = rel.get("assets") or []
-        apk = next((a for a in assets if str(a.get("name", "")).lower().endswith(".apk")), None)
-        if not apk:
-            continue
-        ver = _version_tuple(rel.get("tag_name"))
-        if best is None or ver > best[0]:
-            best = (ver, rel, apk)
-    if not best:
-        return {"current": APP_VERSION, "latest": None, "available": False}
-    ver, rel, apk = best
-    return {
-        "current": APP_VERSION,
-        "latest": ".".join(str(x) for x in ver),
-        "available": ver > current,
-        "url": apk.get("browser_download_url"),
-        "name": apk.get("name"),
-        "url_page": rel.get("html_url"),
-        "notes": (rel.get("body") or "")[:4000],
-    }
 
 
 def setup(db_path):
