@@ -24,15 +24,12 @@ except ImportError:
 
 _AR_RE = re.compile(r'[\u0600-\u06FF]')
 
-# reportlab mirrors bracket glyphs again on top of the bidi output, so the
-# displayed parens end up flipped; undoing the mirroring here restores them.
-_MIRROR = str.maketrans({"(": ")", ")": "(", "[": "]", "]": "[", "{": "}", "}": "{", "«": "»", "»": "«"})
 _EMOJI_RE = re.compile("[\U0001F000-\U0001FAFF\u2600-\u27BF\uFE0F]")
 
 def shape_ar(text):
     text = _EMOJI_RE.sub("", "" if text is None else str(text)).strip()
     if HAS_BIDI and _AR_RE.search(text):
-        return get_display(arabic_reshaper.reshape(text)).translate(_MIRROR)
+        return get_display(arabic_reshaper.reshape(text))
     return text
 
 # --- حل مشكلة المسار عند تحويل البرنامج لـ EXE ---
