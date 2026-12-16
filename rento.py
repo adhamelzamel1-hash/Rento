@@ -21,7 +21,7 @@ from rento_core import _parse_sort_key
 UI_OK = "#15803D"
 UI_WARN = "#B45309"
 UI_DANGER = "#B91C1C"
-DESKTOP_VERSION = "4.1.3"
+DESKTOP_VERSION = "4.1.4"
 
 
 def sync_runtime_settings():
@@ -216,30 +216,24 @@ class RPMSApp:
         self.clock_date_lbl = tk.Label(top, bg=navy, fg=gold_soft, font=("Segoe UI", 9))
         self.clock_date_lbl.pack(side=opposite, padx=8)
 
-        groups = [
-            ("overview", t("dashboard"), [("dashboard", t("dashboard"), self.dashboard)]),
-            ("portfolio", "العقارات" if arabic else "Portfolio", [
-                ("properties", t("properties"), self.properties),
-                ("units", t("units"), self.units),
-                ("tenants", t("tenants"), self.tenants),
-                ("contracts", t("contracts"), self.contracts),
-            ]),
-            ("finance", "التحصيل والمالية" if arabic else "Finance", [
-                ("payments", t("payments"), self.payments),
-                ("live_balances", t("live_balances"), self.live_balances),
-                ("installments", t("installments"), self.installments_ui),
-                ("fiscal_years", t("fiscal_years"), self.fiscal_years_ui),
-            ]),
-            ("operations", "التشغيل والتقارير" if arabic else "Operations", [
-                ("tickets", t("tickets"), self.tickets),
-                ("reports", t("reports"), self.reports),
-            ]),
-            ("admin", "الإدارة" if arabic else "Administration", [
-                ("settings", t("settings"), self.settings),
-                ("cloud", t("cloud_sync"), self.cloud_sync_ui),
-                ("audit_logs", t("audit_logs"), self.audit_logs_ui),
-                ("users", t("users"), self.users),
-            ]),
+        primary_pages = [
+            ("dashboard", t("dashboard"), self.dashboard),
+            ("properties", t("properties"), self.properties),
+            ("tenants", t("tenants"), self.tenants),
+            ("contracts", t("contracts"), self.contracts),
+            ("payments", t("payments"), self.payments),
+            ("reports", t("reports"), self.reports),
+        ]
+        more_pages = [
+            ("units", t("units"), self.units),
+            ("live_balances", t("live_balances"), self.live_balances),
+            ("installments", t("installments"), self.installments_ui),
+            ("fiscal_years", t("fiscal_years"), self.fiscal_years_ui),
+            ("tickets", t("tickets"), self.tickets),
+            ("settings", t("settings"), self.settings),
+            ("cloud", t("cloud_sync"), self.cloud_sync_ui),
+            ("audit_logs", t("audit_logs"), self.audit_logs_ui),
+            ("users", t("users"), self.users),
         ]
         allowed = ROLE_PAGES.get(user["role"], ["dashboard"])
         if "cloud" in allowed:
@@ -250,32 +244,41 @@ class RPMSApp:
 
         bar = tk.Frame(root, bg=TH["panel"], padx=20)
         bar.pack(fill="x")
-        subbar = tk.Frame(root, bg=TH["btn2"], padx=20, pady=4)
-        subbar.pack(fill="x")
         self.content = tk.Frame(root, bg=TH["bg"])
         self.content.pack(fill="both", expand=True)
         self.menu_buttons = {}
-        self.nav_groups = {}
         self.nav_pages = {}
+        self.primary_buttons = {}
+        self.more_titles = {}
+        self.more_label = t("more_menu")
         self.current_page = "dashboard"
-        for group, label, entries in groups:
-            visible = [(key, title, command) for key, title, command in entries if key in allowed]
-            if not visible:
+        nav_font = ("Segoe UI", get_font_size(10), "bold")
+        for key, title, command in primary_pages:
+            if key not in allowed:
                 continue
-            tab = tk.Button(bar, text=label, command=visible[0][2], bg=TH["panel"], fg=TH["text"],
+            btn = tk.Button(bar, text=title, command=command, bg=TH["panel"], fg=TH["text"],
                             activebackground=TH["btn2"], activeforeground=TH["text"], bd=0,
-                            padx=15, pady=10, font=("Segoe UI", get_font_size(10), "bold"),
-                            cursor="hand2")
-            tab.pack(side=edge)
-            section = tk.Frame(subbar, bg=TH["btn2"])
-            self.nav_groups[group] = (tab, section)
-            for key, title, command in visible:
-                self.nav_pages[key] = group
-                page = tk.Button(section, text=title, command=command, bd=0, padx=12, pady=5,
-                                 activebackground=TH["card"], activeforeground=TH["text"],
-                                 font=("Segoe UI", get_font_size(9)), cursor="hand2")
-                page.pack(side=edge, padx=2)
-                self.menu_buttons[key] = page
+                            padx=14, pady=10, font=nav_font, cursor="hand2")
+            btn.pack(side=edge)
+            self.primary_buttons[key] = btn
+            self.menu_buttons[key] = btn
+            self.nav_pages[key] = "primary"
+        more_allowed = [(key, title, command) for key, title, command in more_pages if key in allowed]
+        self.more_btn = None
+        if more_allowed:
+            self.more_btn = tk.Menubutton(bar, text=f"{self.more_label}  ▾", bg=TH["panel"], fg=TH["text"],
+                                          activebackground=TH["btn2"], activeforeground=TH["text"], bd=0,
+                                          padx=14, pady=10, font=nav_font, cursor="hand2", indicatoron=0)
+            more_menu = tk.Menu(self.more_btn, tearoff=0, bg=TH["card"], fg=TH["text"],
+                                activebackground=TH["accent"], activeforeground="white",
+                                font=("Segoe UI", get_font_size(10)), bd=0)
+            for key, title, command in more_allowed:
+                more_menu.add_command(label=title, command=command)
+                self.menu_buttons[key] = None
+                self.nav_pages[key] = "more"
+                self.more_titles[key] = title
+            self.more_btn.configure(menu=more_menu)
+            self.more_btn.pack(side=edge)
 
         self.dashboard()
 
@@ -288,19 +291,17 @@ class RPMSApp:
 
     def set_active_page(self, key):
         self.current_page = key
-        current_group = self.nav_pages.get(key)
         navy = TH.get("navy", "#0F1E3D"); gold = TH.get("gold", "#C9A227")
-        for group, (tab, section) in self.nav_groups.items():
-            active = group == current_group
-            tab.configure(bg=navy if active else TH["panel"],
-                          fg="white" if active else TH["text"])
-            if active:
-                section.pack(fill="x")
+        for page, button in self.primary_buttons.items():
+            active = page == key
+            button.configure(bg=gold if active else TH["panel"],
+                             fg=navy if active else TH["text"])
+        if self.more_btn is not None:
+            title = self.more_titles.get(key)
+            if title:
+                self.more_btn.configure(text=f"{self.more_label}: {title}  ▾", bg=gold, fg=navy)
             else:
-                section.pack_forget()
-        for page, button in self.menu_buttons.items():
-            button.configure(bg=gold if page == key else TH["btn2"],
-                             fg=navy if page == key else TH["muted"])
+                self.more_btn.configure(text=f"{self.more_label}  ▾", bg=TH["panel"], fg=TH["text"])
 
     def _update_cloud_pill(self):
         try:
@@ -495,6 +496,34 @@ class RPMSApp:
             tk.Label(header, text=subtitle, bg=TH["bg"], fg=TH["muted"],
                      font=("Segoe UI", get_font_size(10))).pack(anchor=side)
 
+    def kpi_strip(self, parent, cards):
+        """Compact single-row metric strip; returns the value labels in the same order."""
+        arabic = CURRENT_LANG == "ar"
+        side = "right" if arabic else "left"
+        anchor = "e" if arabic else "w"
+        strip = tk.Frame(parent, bg=TH["bg"])
+        strip.kpi_strip = True
+        strip.pack(fill="x", padx=30, pady=(0, 8))
+        border = TH.get("card_border", TH["border"])
+        n = len(cards)
+        labels = []
+        for i, (label, value, color) in enumerate(cards):
+            col = (n - 1 - i) if arabic else i
+            strip.grid_columnconfigure(col, weight=1, uniform="kpi")
+            card = tk.Frame(strip, bg=TH["card"], padx=10, pady=5,
+                            highlightbackground=border, highlightthickness=1)
+            card.grid(row=0, column=col, sticky="nsew", padx=3)
+            tk.Frame(card, bg=color, width=4).pack(side=side, fill="y", padx=(0, 8))
+            texts = tk.Frame(card, bg=TH["card"])
+            texts.pack(side=side, fill="x", expand=True)
+            tk.Label(texts, text=label, bg=TH["card"], fg=TH["muted"],
+                     font=("Segoe UI", get_font_size(8))).pack(anchor=anchor)
+            val = tk.Label(texts, text=value, bg=TH["card"], fg=TH["text"],
+                           font=("Segoe UI", get_font_size(11), "bold"))
+            val.pack(anchor=anchor)
+            labels.append(val)
+        return labels
+
     def table_shell(self, frame, tree):
         vsb = ttk.Scrollbar(frame, orient="vertical", command=tree.yview, style="App.Vertical.TScrollbar")
         hsb = ttk.Scrollbar(frame, orient="horizontal", command=tree.xview, style="App.Horizontal.TScrollbar")
@@ -600,9 +629,11 @@ class RPMSApp:
                 if idx < len(v): need = max(need, cell_font.measure(str(v[idx])))
             tree.column(key, width=min(max(int(need) + 26, 60), 320))
 
-    def make_table(self, title, columns, rows, on_add=None, on_edit=None, on_delete=None, extra_tree=None, delete_label=None, add_label=None, toolbar_extra=None):
+    def make_table(self, title, columns, rows, on_add=None, on_edit=None, on_delete=None, extra_tree=None, delete_label=None, add_label=None, toolbar_extra=None, kpis=None):
         self.clear()
         self.header(title)
+        if kpis:
+            self.kpi_strip(self.content, kpis)
         arabic = CURRENT_LANG == "ar"
         side = "right" if arabic else "left"
         opposite = "left" if arabic else "right"
@@ -2490,21 +2521,13 @@ class RPMSApp:
         ent_search = tk.Entry(search_row, font=("Segoe UI", get_font_size(10)), bg=TH["input"], fg=TH["text"], insertbackground=TH["text"], bd=0, width=18, justify="right" if CURRENT_LANG=="ar" else "left")
         ent_search.pack(side=side, padx=6, ipady=3, fill="x", expand=True)
 
-        kpi_frame = tk.Frame(self.content, bg=TH["bg"]); kpi_frame.pack(fill="x", padx=30, pady=5)
-        def kpi(color, col):
-            card = tk.Frame(kpi_frame, bg=TH["card"], padx=14, pady=8,
-                            highlightbackground=TH.get("card_border", "#334155"), highlightthickness=1)
-            card.grid(row=0, column=(4 - col) if CURRENT_LANG == "ar" else col, sticky="nsew", padx=4)
-            top_bar = tk.Frame(card, bg=color, height=3)
-            top_bar.pack(fill="x", pady=(0, 4))
-            lb = tk.Label(card, text="", bg=TH["card"], fg=TH["text"], font=("Segoe UI", get_font_size(11), "bold"), justify="center")
-            lb.pack(fill="both", expand=True)
-            lb.bind("<Configure>", lambda e, x=lb: x.configure(wraplength=max(100, e.width - 28)), add="+")
-            card.bind("<Enter>", lambda e, c=card, clr=color: c.config(highlightbackground=clr))
-            card.bind("<Leave>", lambda e, c=card: c.config(highlightbackground=TH.get("card_border", "#334155")))
-            return lb
-        for c_ in range(5): kpi_frame.grid_columnconfigure(c_, weight=1)
-        lbl_due = kpi("#3B82F6", 0); lbl_paid = kpi("#10B981", 1); lbl_rem = kpi("#EF4444", 2); lbl_credit = kpi("#06B6D4", 3); lbl_over = kpi("#F59E0B", 4)
+        lbl_due, lbl_paid, lbl_rem, lbl_credit, lbl_over = self.kpi_strip(self.content, [
+            (t('due'), "—", "#3B82F6"),
+            (t('paid'), "—", "#10B981"),
+            (t('remaining'), "—", "#EF4444"),
+            (t('credit'), "—", "#06B6D4"),
+            (t('overdue'), "—", "#F59E0B"),
+        ])
 
         frame = tk.Frame(self.content, bg=TH["card"], highlightbackground=TH["border"], highlightthickness=1); frame.pack(fill="both", expand=True, padx=30, pady=10)
 
@@ -2702,10 +2725,10 @@ class RPMSApp:
                     if not b["expense"] and not b["cancelled"]:
                         t_due += due; t_paid += b["paid"]; t_over += overdue; t_rem += rem; t_credit += credit
 
-            lbl_due.config(text=f"{t('due')}: {fmt_money(t_due)}"); lbl_paid.config(text=f"{t('paid')}: {fmt_money(t_paid)}")
-            lbl_rem.config(text=f"{t('remaining')}: {fmt_money(t_rem)}")
-            lbl_credit.config(text=f"{t('credit')}: {fmt_money(t_credit)}")
-            lbl_over.config(text=f"{t('overdue')}: {fmt_money(t_over)}")
+            lbl_due.config(text=fmt_money(t_due)); lbl_paid.config(text=fmt_money(t_paid))
+            lbl_rem.config(text=fmt_money(t_rem))
+            lbl_credit.config(text=fmt_money(t_credit))
+            lbl_over.config(text=fmt_money(t_over))
             self.autofit_tree(tree)
             sync_bars()
             items = tree.get_children()
@@ -2763,14 +2786,12 @@ class RPMSApp:
         ent_search = tk.Entry(search_row, font=("Segoe UI", get_font_size(10)), bg=TH["input"], fg=TH["text"], insertbackground=TH["text"], bd=0, width=20, justify="right" if CURRENT_LANG=="ar" else "left")
         ent_search.pack(side=side, padx=6, ipady=3, fill="x", expand=True)
 
-        kpi_frame = tk.Frame(self.content, bg=TH["bg"]); kpi_frame.pack(fill="x", padx=30, pady=(5, 2))
-        def kpi(color, col):
-            lb = tk.Label(kpi_frame, text="", bg=color, fg="white", font=("Segoe UI", get_font_size(11), "bold"), padx=14, pady=8, justify="center")
-            lb.grid(row=0, column=(3 - col) if CURRENT_LANG == "ar" else col, sticky="nsew", padx=5)
-            lb.bind("<Configure>", lambda e, x=lb: x.configure(wraplength=max(100, e.width - 28)), add="+")
-            return lb
-        for c_ in range(4): kpi_frame.grid_columnconfigure(c_, weight=1)
-        lbl_tot = kpi("#1E3A8A", 0); lbl_paid = kpi("#065F46", 1); lbl_over = kpi("#991B1B", 2); lbl_soon = kpi("#B45309", 3)
+        lbl_tot, lbl_paid, lbl_over, lbl_soon = self.kpi_strip(self.content, [
+            (t('total'), "—", "#3B82F6"),
+            (t('paid'), "—", "#10B981"),
+            (t('overdue'), "—", "#EF4444"),
+            (t('upcoming_30'), "—", "#F59E0B"),
+        ])
         lbl_aging = tk.Label(self.content, text="", bg=TH["bg"], fg=TH["muted"], font=("Segoe UI", get_font_size(10), "bold"), anchor="e" if CURRENT_LANG == "ar" else "w", justify="center")
         lbl_aging.pack(fill="x", padx=35, pady=(2, 6))
         lbl_aging.bind("<Configure>", lambda e, x=lbl_aging: x.configure(wraplength=max(200, e.width - 10)), add="+")
@@ -2814,8 +2835,8 @@ class RPMSApp:
                 tree.insert("", "end", values=(r["contract_no"], t_type(r["contract_type"]), r["party"], r["prop"] or "—", r["seq"], r["due_date"],
                                                fmt_money(r["amount"]), fmt_money(r["paid"]), fmt_money(r["remaining"]),
                                                r["days_late"] or "—", stat_label[r["status"]]), tags=(r["status"],) if r["status"] != "upcoming" else ())
-            lbl_tot.config(text=f"{t('total')}: {fmt_money(tot)}"); lbl_paid.config(text=f"{t('paid')}: {fmt_money(paid)}")
-            lbl_over.config(text=f"{t('overdue')}: {fmt_money(over)}"); lbl_soon.config(text=f"{t('upcoming_30')}: {fmt_money(soon)}")
+            lbl_tot.config(text=fmt_money(tot)); lbl_paid.config(text=fmt_money(paid))
+            lbl_over.config(text=fmt_money(over)); lbl_soon.config(text=fmt_money(soon))
             lbl_aging.config(text=f"{t('aging')}:   1-30: {fmt_money(buckets[0])}   |   31-60: {fmt_money(buckets[1])}   |   61-90: {fmt_money(buckets[2])}   |   +90: {fmt_money(buckets[3])}")
             self.autofit_tree(tree)
             sync_bars()
@@ -2923,11 +2944,16 @@ class RPMSApp:
                 con.close()
             self.fiscal_years_ui()
 
+        kpis = [
+            (t('fiscal_years'), f"{len(rows):,}", "#3B82F6"),
+            (t('carried_contracts'), f"{sum(int(r[3] or 0) for r in rows):,}", "#10B981"),
+            (t('active'), str(active) if active else "—", "#F59E0B"),
+        ]
         self.make_table(f"📅 {t('fiscal_years')}",
                         [("year", t('year'), 80), ("start", t('start_date'), 110), ("end", t('end_date'), 110),
                          ("count", t('carried_contracts'), 130), ("balances", t('carried_balances'), 160), ("active", t('status'), 90)],
                         rows, add, on_delete=delete, add_label=t('create_year'),
-                        extra_tree=[(f"📥 {t('carry_forward')}", carry, TH["cyan"]), (f"⭐ {t('set_active')}", set_active, "#7C3AED")])
+                        extra_tree=[(f"📥 {t('carry_forward')}", carry, TH["cyan"]), (f"⭐ {t('set_active')}", set_active, "#7C3AED")], kpis=kpis)
 
     def properties(self):
         self.set_active_page("properties")
@@ -3176,7 +3202,16 @@ class RPMSApp:
                 finally:
                     con.close()
                 self.units()
-        self.make_table(f"📦 {t('units')}", [("id", t('id'), 50), ("prop", t('property'), 160), ("no", t('unit_no'), 90), ("floor", t('floor'), 70), ("area", t('area'), 80), ("bed", t('bedrooms'), 60), ("bath", t('bathrooms'), 60), ("rent", t('amount'), 120), ("status", t('status'), 110)], [(r[0], r[1], r[2], r[3], r[4], r[5], r[6], r[7], t_status(r[8])) for r in rows], add, edit, delete)
+        rented = sum(1 for r in rows if r[8] in ("مؤجرة", "rented", "occupied"))
+        vacant = sum(1 for r in rows if r[8] in ("شاغرة", "vacant"))
+        rent_sum = sum((D(r[7] or 0) for r in rows), D0)
+        kpis = [
+            (t('kpi_units_total'), f"{len(rows):,}", "#3B82F6"),
+            (t('kpi_rented'), f"{rented:,}", "#10B981"),
+            (t('kpi_vacant'), f"{vacant:,}", "#F59E0B"),
+            (t('kpi_total_rent'), fmt_money(rent_sum), "#8B5CF6"),
+        ]
+        self.make_table(f"📦 {t('units')}", [("id", t('id'), 50), ("prop", t('property'), 160), ("no", t('unit_no'), 90), ("floor", t('floor'), 70), ("area", t('area'), 80), ("bed", t('bedrooms'), 60), ("bath", t('bathrooms'), 60), ("rent", t('amount'), 120), ("status", t('status'), 110)], [(r[0], r[1], r[2], r[3], r[4], r[5], r[6], r[7], t_status(r[8])) for r in rows], add, edit, delete, kpis=kpis)
 
     def tenants(self):
         self.set_active_page("tenants")
@@ -3252,7 +3287,14 @@ class RPMSApp:
             def val(x): return "—" if x in (None, "") else x
             return (r[0], r[1], t_option(r[8] or "فرد"), rep, val(r[2]), val(r[3]), val(r[4]), val(r[5]),
                     f"{D(r[6] or 0):,.2f}", r[7])
-        self.make_table(f"👥 {t('tenants')}", [("id", t('id'), 50), ("name", t('name'), 190), ("type", t('tenant_type'), 90), ("rep", t('representative'), 190), ("id_no", t('id_no'), 130), ("phone", t('phone'), 130), ("email", t('email'), 170), ("work", t('work'), 150), ("opening", t('opening_balance'), 120), ("contracts", t('contracts'), 80)], [trow(r) for r in rows], add, edit, delete, extra_tree=[(f"👤 {t('tenant_account')}", open_account, TH.get("navy", "#0F1E3D")), (f"📄 {t('reports_pdf')}", statement, "#7C3AED"), (f"💰 {t('opening_balance')}", add_opening_balance, "#D97706")])
+        linked = sum(int(r[7] or 0) for r in rows)
+        opening_sum = sum((D(r[6] or 0) for r in rows), D0)
+        kpis = [
+            (t('kpi_tenants_total'), f"{len(rows):,}", "#3B82F6"),
+            (t('kpi_linked_contracts'), f"{linked:,}", "#10B981"),
+            (t('kpi_opening_total'), fmt_money(opening_sum), "#F59E0B"),
+        ]
+        self.make_table(f"👥 {t('tenants')}", [("id", t('id'), 50), ("name", t('name'), 190), ("type", t('tenant_type'), 90), ("rep", t('representative'), 190), ("id_no", t('id_no'), 130), ("phone", t('phone'), 130), ("email", t('email'), 170), ("work", t('work'), 150), ("opening", t('opening_balance'), 120), ("contracts", t('contracts'), 80)], [trow(r) for r in rows], add, edit, delete, extra_tree=[(f"👤 {t('tenant_account')}", open_account, TH.get("navy", "#0F1E3D")), (f"📄 {t('reports_pdf')}", statement, "#7C3AED"), (f"💰 {t('opening_balance')}", add_opening_balance, "#D97706")], kpis=kpis)
 
     def contract_form_fields(self, current_cycle=None):
         units = q("SELECT u.id, p.name || ' - ' || u.unit_no FROM units u LEFT JOIN properties p ON u.property_id=p.id")
@@ -3394,7 +3436,17 @@ class RPMSApp:
             finally:
                 con.close()
             self.contracts()
-        self.make_table(f"📄 {t('contracts')}", [("id", t('id'), 50), ("no", t('contract'), 100), ("vat", t('vat'), 110), ("total", t('total_after_vat'), 160), ("status", t('status'), 90), ("party", t('party'), 210), ("unit", t('unit'), 155), ("period", t('period'), 180), ("type", t('type'), 85)], [crow(r) for r in rows], add, edit, delete, extra_tree=[(f"🔄 {t('renew_contract')}", renew, "#0891B2"), (f"⇄ {t('renew_many')}", renew_many, "#0E7490")])
+        active_cnt = sum(1 for r in rows if r[11] in ("نشط", "مجدد"))
+        expense_cnt = sum(1 for r in rows if r[2] == "مصروف")
+        value_sum = sum((contract_amounts(r[7], r[8], r[9], r[10])[2] for r in rows
+                         if r[2] != "مصروف" and r[11] != "ملغي"), D0)
+        kpis = [
+            (t('kpi_contracts_total'), f"{len(rows):,}", "#3B82F6"),
+            (t('kpi_contracts_active'), f"{active_cnt:,}", "#10B981"),
+            (t('kpi_contracts_expense'), f"{expense_cnt:,}", "#F59E0B"),
+            (t('kpi_contracts_value'), fmt_money(value_sum), "#8B5CF6"),
+        ]
+        self.make_table(f"📄 {t('contracts')}", [("id", t('id'), 50), ("no", t('contract'), 100), ("vat", t('vat'), 110), ("total", t('total_after_vat'), 160), ("status", t('status'), 90), ("party", t('party'), 210), ("unit", t('unit'), 155), ("period", t('period'), 180), ("type", t('type'), 85)], [crow(r) for r in rows], add, edit, delete, extra_tree=[(f"🔄 {t('renew_contract')}", renew, "#0891B2"), (f"⇄ {t('renew_many')}", renew_many, "#0E7490")], kpis=kpis)
 
     def payment_fields(self, contracts):
         def contract_label(c):
@@ -3467,7 +3519,14 @@ class RPMSApp:
 
         cols = [("id", t('id'), 50), ("contract", t('contract'), 110), ("type", t('type'), 80), ("party", t('party'), 150), ("amount", t('amount'), 105), ("pay_date", t('date'), 100), ("due_date", t('due_date'), 100), ("method", t('method'), 95), ("receipt", t('receipt_no'), 90), ("status", t('status'), 130)]
         data = [(r[0], r[1], t_type(r[2]), r[3], fmt_money(r[4]), r[5], r[6], t_option(r[7]), r[8], f"{t('voided_status')}: {r[10]}" if r[9] else t('active_status')) for r in rows]
-        tree = self.make_table(f"💰 {t('payments')}", cols, data, add, edit, void, delete_label=t("void"), toolbar_extra=sort_bar)
+        paid_sum = sum((D(r[4] or 0) for r in rows if not r[9]), D0)
+        void_cnt = sum(1 for r in rows if r[9])
+        kpis = [
+            (t('kpi_payments_count'), f"{len(rows):,}", "#3B82F6"),
+            (t('kpi_collected_total'), fmt_money(paid_sum), "#10B981"),
+            (t('kpi_voided_count'), f"{void_cnt:,}", "#F59E0B"),
+        ]
+        tree = self.make_table(f"💰 {t('payments')}", cols, data, add, edit, void, delete_label=t("void"), toolbar_extra=sort_bar, kpis=kpis)
         tree.tag_configure("voided", foreground="#64748B")
         for item in tree.get_children():
             if str(tree.item(item)["values"][9]).startswith(t('voided_status')):
@@ -3511,7 +3570,16 @@ class RPMSApp:
             finally:
                 con.close()
             self.tickets()
-        self.make_table(f"🔧 {t('tickets')}", [("id", t('id'), 50), ("no", t('ticket_no'), 130), ("unit", t('unit'), 100), ("tenant", t('tenants'), 160), ("type", t('type'), 100), ("prio", t('priority'), 90), ("status", t('status'), 100), ("assigned", t('assigned_to'), 150), ("cost", t('act_cost'), 100)], [(r[0], r[1], r[2], r[3], t_option(r[4]), t_option(r[5]), t_status(r[6]), r[7], r[8]) for r in rows], add, edit, delete)
+        open_cnt = sum(1 for r in rows if r[6] in ("مفتوحة", "قيد التنفيذ"))
+        closed_cnt = sum(1 for r in rows if r[6] == "مغلقة")
+        cost_sum = sum((D(r[8] or 0) for r in rows), D0)
+        kpis = [
+            (t('kpi_tickets_total'), f"{len(rows):,}", "#3B82F6"),
+            (t('kpi_tickets_open'), f"{open_cnt:,}", "#F59E0B"),
+            (t('kpi_tickets_closed'), f"{closed_cnt:,}", "#10B981"),
+            (t('act_cost'), fmt_money(cost_sum), "#8B5CF6"),
+        ]
+        self.make_table(f"🔧 {t('tickets')}", [("id", t('id'), 50), ("no", t('ticket_no'), 130), ("unit", t('unit'), 100), ("tenant", t('tenants'), 160), ("type", t('type'), 100), ("prio", t('priority'), 90), ("status", t('status'), 100), ("assigned", t('assigned_to'), 150), ("cost", t('act_cost'), 100)], [(r[0], r[1], r[2], r[3], t_option(r[4]), t_option(r[5]), t_status(r[6]), r[7], r[8]) for r in rows], add, edit, delete, kpis=kpis)
 
     def reports(self):
         self.set_active_page("reports")
@@ -4837,7 +4905,11 @@ class RPMSApp:
                     con.close()
                 self.users()
 
-        self.make_table(f"⚙️ {t('users')}", [("id", t('id'), 50), ("user", t('username'), 150), ("name", t('name'), 200), ("role", t('role'), 150), ("active", t('enabled'), 80)], [(r[0], r[1], r[2], t_role(r[3]), r[4]) for r in rows], add, edit, delete)
+        kpis = [
+            (t('kpi_users_total'), f"{len(rows):,}", "#3B82F6"),
+            (t('kpi_users_active'), f"{sum(1 for r in rows if r[4]):,}", "#10B981"),
+        ]
+        self.make_table(f"⚙️ {t('users')}", [("id", t('id'), 50), ("user", t('username'), 150), ("name", t('name'), 200), ("role", t('role'), 150), ("active", t('enabled'), 80)], [(r[0], r[1], r[2], t_role(r[3]), r[4]) for r in rows], add, edit, delete, kpis=kpis)
 
 def _tk_exception(exc, val, tb):
     log.error("Unhandled UI error", exc_info=(exc, val, tb))

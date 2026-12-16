@@ -985,6 +985,27 @@ TRANSLATIONS["en"].update({
     "audit_حفظ متابعة تحصيل": "Save collection follow-up",
 })
 
+TRANSLATIONS["ar"].update({
+    "more_menu": "المزيد",
+    "kpi_units_total": "إجمالي الوحدات", "kpi_rented": "مؤجرة", "kpi_vacant": "شاغرة", "kpi_total_rent": "إجمالي الإيجارات",
+    "kpi_tenants_total": "إجمالي المستأجرين", "kpi_linked_contracts": "عقود مرتبطة", "kpi_opening_total": "إجمالي الأرصدة الافتتاحية",
+    "kpi_contracts_total": "إجمالي العقود", "kpi_contracts_active": "عقود نشطة", "kpi_contracts_expense": "عقود مصروفات",
+    "kpi_contracts_value": "إجمالي قيمة العقود",
+    "kpi_payments_count": "عدد الدفعات", "kpi_collected_total": "إجمالي المحصّل", "kpi_voided_count": "دفعات ملغاة",
+    "kpi_tickets_total": "إجمالي التذاكر", "kpi_tickets_open": "مفتوحة / قيد التنفيذ", "kpi_tickets_closed": "مغلقة",
+    "kpi_users_total": "إجمالي المستخدمين", "kpi_users_active": "مستخدمون نشطون",
+})
+TRANSLATIONS["en"].update({
+    "more_menu": "More",
+    "kpi_units_total": "Total units", "kpi_rented": "Rented", "kpi_vacant": "Vacant", "kpi_total_rent": "Total rent",
+    "kpi_tenants_total": "Total tenants", "kpi_linked_contracts": "Linked contracts", "kpi_opening_total": "Total opening balance",
+    "kpi_contracts_total": "Total contracts", "kpi_contracts_active": "Active contracts", "kpi_contracts_expense": "Expense contracts",
+    "kpi_contracts_value": "Total contract value",
+    "kpi_payments_count": "Payments", "kpi_collected_total": "Total collected", "kpi_voided_count": "Voided payments",
+    "kpi_tickets_total": "Total tickets", "kpi_tickets_open": "Open / In progress", "kpi_tickets_closed": "Closed",
+    "kpi_users_total": "Total users", "kpi_users_active": "Active users",
+})
+
 def t(key): return TRANSLATIONS.get(CURRENT_LANG, TRANSLATIONS["ar"]).get(key, key)
 def t_role(r): return t(f"role_{r}")
 
