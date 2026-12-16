@@ -21,7 +21,7 @@ from rento_core import _parse_sort_key
 UI_OK = "#15803D"
 UI_WARN = "#B45309"
 UI_DANGER = "#B91C1C"
-DESKTOP_VERSION = "4.1.2"
+DESKTOP_VERSION = "4.1.3"
 
 
 def sync_runtime_settings():
@@ -137,8 +137,9 @@ class LoginWindow:
 class RPMSApp:
     def __init__(self, root, user):
         self.root = root
-        self.user = user
-        root.title(f"RENTO 4 - {user['full_name']}")
+        # Login hands us a sqlite3.Row; normalize so .get() works everywhere.
+        self.user = dict(user) if user is not None else {}
+        root.title(f"RENTO 4 - {self.user['full_name']}")
         root.configure(bg=TH["bg"])
         self.fullscreen = bool(root.attributes("-fullscreen"))
         if self.fullscreen:
@@ -1281,7 +1282,7 @@ class RPMSApp:
                 self.tenant_account(tenant_id, self._acct_year)
         cmb_year.bind("<<ComboboxSelected>>", year_changed)
 
-    def dashboard_collections(self, year, side):
+    def dashboard_collections(self, year, side, parent=None):
         arabic = CURRENT_LANG == "ar"
         opposite = "left" if arabic else "right"
         anc = "e" if arabic else "w"
@@ -1294,7 +1295,7 @@ class RPMSApp:
         if filter_key not in ("all", "overdue", "upcoming"):
             filter_key = "all"
 
-        panel = tk.Frame(self.content, bg=TH["card"], highlightbackground=TH["card_border"],
+        panel = tk.Frame(parent or self.content, bg=TH["card"], highlightbackground=TH["card_border"],
                          highlightthickness=1)
         panel.pack(fill="x", padx=30, pady=(0, 10))
         header = tk.Frame(panel, bg=TH["card"])
@@ -1645,8 +1646,9 @@ class RPMSApp:
         side = "right" if arabic else "left"
         opposite = "left" if arabic else "right"
         anc = "e" if arabic else "w"
+        holder = self.scroll_page()
 
-        toolbar = tk.Frame(self.content, bg=TH["bg"])
+        toolbar = tk.Frame(holder, bg=TH["bg"])
         toolbar.pack(fill="x", padx=30, pady=(0, 8))
         years = fiscal_years_list()
         year_opts = [(t("all_years"), None)] + [(str(row["year"]), row["year"]) for row in years]
@@ -1676,7 +1678,7 @@ class RPMSApp:
         gold = TH.get("gold", "#C9A227"); gold_soft = TH.get("gold_soft", "#E6C766")
         totals = financial_totals(year)
         ov_head = collection_overview(year)
-        cards = tk.Frame(self.content, bg=TH["bg"])
+        cards = tk.Frame(holder, bg=TH["bg"])
         cards.pack(fill="x", padx=26, pady=(0, 12))
         self._show_followup = None
         collected_click = (lambda: self.open_collected(year)) if "payments" in self.menu_buttons else None
@@ -1726,9 +1728,9 @@ class RPMSApp:
                 for widget in (card, strip, lbl, val, sub_lbl):
                     widget.bind("<Button-1>", lambda event, fn=handler: fn())
 
-        self.dashboard_collections(year, side)
+        self.dashboard_collections(year, side, holder)
 
-        work_area = tk.Frame(self.content, bg=TH["bg"])
+        work_area = tk.Frame(holder, bg=TH["bg"])
         work_area.pack(fill="both", expand=True, padx=26, pady=(2, 14))
         main_column = tk.Frame(work_area, bg=TH["bg"])
         main_column.pack(side=side, fill="both", expand=True, padx=4)
