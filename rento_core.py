@@ -3225,7 +3225,11 @@ class CloudClient:
     def __init__(self, url=None, key=None):
         self.url = (url if url is not None else setting_get("sync_url", SYNC_DEFAULT_URL)).strip().rstrip("/")
         self.key = (key if key is not None else (setting_get("sync_key") or SYNC_DEFAULT_KEY)).strip()
-        if not self.url.startswith("http") or not self.key:
+        # Credentials/tokens go to this URL: HTTPS only, except a local
+        # dev server on loopback.
+        _u = urllib.parse.urlparse(self.url)
+        _local = _u.hostname in ("localhost", "127.0.0.1", "::1")
+        if not self.key or not (_u.scheme == "https" or (_u.scheme == "http" and _local)):
             raise CloudError(t("cloud_required"))
 
     def _request(self, method, path, body=None, token=None, extra_headers=None):
