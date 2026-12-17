@@ -322,7 +322,7 @@ function paymentForm(row, { onDone } = {}) {
     kind: "payment",
     locked: ["contract_id", "due_date"],
     initial: isOpening
-      ? { contract_id: row.contract_id, amount: row.remaining }
+      ? { contract_id: row.contract_id, amount: row.remaining, installment_seq: "opening", expected_remaining: row.remaining }
       : { contract_id: row.contract_id, due_date: row.due_date, amount: row.remaining, installment_seq: row.seq, expected_remaining: row.remaining },
     preview: (value) => {
       const amount = parseAmount(value);
@@ -968,7 +968,7 @@ function renderDashboardCollection(section, rows, dash, ct) {
             <button type="button" class="btn small ghost" data-act="follow">${esc(L("followup_log"))}</button>
             ${row.tenant_id ? `<button type="button" class="btn small ghost" data-act="account">${esc(L("tenant_account"))}</button>` : ""}
           </div>
-          ${(!row.can_collect && row.kind !== "opening") ? `<div class="s" style="margin-top:6px;font-size:12px;color:var(--muted)">${esc(L("collect_oldest_first"))}</div>` : ""}
+          ${(!row.can_collect && row.kind !== "opening") ? `<div class="s" style="margin-top:6px;font-size:12px;color:var(--muted)">${esc(row.opening_first ? L("collect_opening_first") : L("collect_oldest_first"))}</div>` : ""}
           ${row.kind === "opening" ? `<div class="s" style="margin-top:6px;font-size:12px;color:var(--muted)">${esc(L("opening_balance_included"))}</div>` : ""}
         </div>`;
       }).join("") || `<div class="empty">${esc(L("no_dues"))}</div>`}
@@ -987,7 +987,7 @@ function renderDashboardCollection(section, rows, dash, ct) {
         button.onclick = () => {
           const act = button.dataset.act;
           if (act === "pay") {
-            if (!row.can_collect && row.kind !== "opening") { toast(L("collect_oldest_first"), true); return; }
+            if (!row.can_collect && row.kind !== "opening") { toast(row.opening_first ? L("collect_opening_first") : L("collect_oldest_first"), true); return; }
             paymentForm(row, { onDone: async () => { await go("dashboard"); } });
           } else if (act === "wa") {
             remindWhatsApp(row);
@@ -1086,6 +1086,7 @@ async function renderTenantAccount(id) {
   const years = [`<button type="button" class="chip ${!a.year ? "active" : ""}" data-acct-year="all">${esc(L("all_years"))}</button>`]
     .concat((S.boot.years || []).map((y) => `<button type="button" class="chip ${y.year === a.year ? "active" : ""}" data-acct-year="${y.year}">${y.year}</button>`));
   const firstCollectable = a.installments.find((r) => r.can_collect && !r.expense && r.status !== "paid");
+  const openingCollectable = Number(a.opening_overdue) > 0.005 && a.carrier_contract_id && !a.year;
   const openingBal = a.year ? Number(b.carried || 0) : Number(a.opening_balance || 0);
   const events = [];
   if (Math.abs(openingBal) > 0.005) {
@@ -1117,7 +1118,7 @@ async function renderTenantAccount(id) {
     let action = "";
     if (r.status !== "paid") {
       if (r.can_collect) action = `<button type="button" class="btn small primary" data-inst-pay="${r.contract_id}:${r.seq}">${esc(L("record_payment"))}</button>`;
-      else action = `<span class="s" style="font-size:12px;color:var(--muted)">${esc(L("collect_oldest_first"))}</span>`;
+      else action = `<span class="s" style="font-size:12px;color:var(--muted)">${esc(r.opening_first ? L("collect_opening_first") : L("collect_oldest_first"))}</span>`;
     }
     events.push({ date: r.due_date || "", order: 1, type: r.overdue ? "overdue" : "due", html: `
       <li class="tl-item ${r.overdue ? "overdue" : "due"}">
@@ -1181,11 +1182,11 @@ async function renderTenantAccount(id) {
     </div>
     <div class="card">
       <div class="actions" style="margin-top:0">
-        <button type="button" class="btn primary" id="acct-pay" ${firstCollectable ? "" : "disabled"}>+ ${esc(L("record_payment"))}</button>
+        <button type="button" class="btn primary" id="acct-pay" ${(firstCollectable || openingCollectable) ? "" : "disabled"}>+ ${esc(L("record_payment"))}</button>
         <button type="button" class="btn ghost" id="acct-pdf">${esc(L("statement"))} PDF</button>
         <button type="button" class="btn ghost" id="acct-wa">${esc(L("remind_whatsapp"))}</button>
       </div>
-      ${firstCollectable ? "" : `<div class="s" style="margin-top:6px;font-size:12px;color:var(--muted)">${esc(L("no_collectable"))}</div>`}
+      ${(firstCollectable || openingCollectable) ? "" : `<div class="s" style="margin-top:6px;font-size:12px;color:var(--muted)">${esc(L("no_collectable"))}</div>`}
       ${a.wa_usable ? "" : `<div class="s" style="margin-top:6px;font-size:12px;color:var(--muted)">${esc(L("no_wa_number"))}</div>`}
     </div>
     <div class="section-title"><h2>${esc(L("contracts"))}</h2></div>
@@ -1208,15 +1209,15 @@ async function renderTenantAccount(id) {
   });
   const reload = async () => { await go(`tenant/${id}`); };
   const payBtn = view.querySelector("#acct-pay");
-  if (firstCollectable) payBtn.onclick = () => paymentForm({ ...firstCollectable, party: a.name, kind: "installment" }, { onDone: reload });
+  const openCollect = () => {
+    const c = a.contracts.find((x) => x.id === a.carrier_contract_id);
+    paymentForm({ kind: "opening", contract_id: a.carrier_contract_id, contract_no: c ? c.contract_no : "",
+      party: a.name, unit: c ? c.unit : "", remaining: a.opening_overdue }, { onDone: reload });
+  };
+  if (openingCollectable) payBtn.onclick = openCollect;
+  else if (firstCollectable) payBtn.onclick = () => paymentForm({ ...firstCollectable, party: a.name, kind: "installment" }, { onDone: reload });
   const openBtn = view.querySelector("[data-open-pay]");
-  if (openBtn) {
-    openBtn.onclick = () => {
-      const c = a.contracts.find((x) => x.id === a.carrier_contract_id);
-      paymentForm({ kind: "opening", contract_id: a.carrier_contract_id, contract_no: c ? c.contract_no : "",
-        party: a.name, unit: c ? c.unit : "", remaining: a.opening_overdue }, { onDone: reload });
-    };
-  }
+  if (openBtn) openBtn.onclick = openCollect;
   view.querySelectorAll("[data-inst-pay]").forEach((btn) => {
     btn.onclick = () => {
       const [cid, seq] = btn.dataset.instPay.split(":").map(Number);

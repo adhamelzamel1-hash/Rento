@@ -38,7 +38,7 @@ except ImportError:
     pass
 
 
-APP_VERSION = "4.1.4-android"
+APP_VERSION = "4.1.5-android"
 class ApiError(Exception):
     def __init__(self, message, status=400):
         super().__init__(message)
@@ -319,7 +319,7 @@ UI_LABEL_KEYS = (
     "opening_balance_included opening_balance_due tenant_account record_payment remind_whatsapp "
     "wa_reminder_title wa_reminder_hint open_whatsapp no_wa_number account_current_balance "
     "opening_balance_label payment_history timeline invoice_installment payment_receipt voided_label "
-    "no_dues no_payments_period collect_oldest_first remaining_after payment_saved no_collectable "
+    "no_dues no_payments_period collect_oldest_first collect_opening_first opening_balance_stale remaining_after payment_saved no_collectable "
     "installment_label installment_of contract_remaining_total "
     "expense_contract_label period back view_all stale_form "
     "inst_paid inst_partial inst_overdue inst_upcoming "
@@ -806,7 +806,8 @@ def save_payment(d, user_id, pid=None):
     try:
         seq = d.get("installment_seq")
         expected = d.get("expected_remaining")
-        if seq is not None and (type(seq) is not int or type(payload["contract_id"]) is not int
+        if seq is not None and (not (type(seq) is int or seq == "opening")
+                                or type(payload["contract_id"]) is not int
                                 or type(expected) not in (int, float)):
             raise ValueError(core.t("invalid_number"))
         core.save_payment_record(payload, user_id, pid, installment_seq=seq, expected_remaining=expected)

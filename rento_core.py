@@ -802,6 +802,8 @@ TRANSLATIONS["ar"].update({
     "contract_remaining_total": "إجمالي متبقي العقد",
     "no_payments_period": "لا توجد دفعات في هذه الفترة.",
     "collect_oldest_first": "لا يمكن تحصيل هذا القسط مباشرة — سدّد أقدم قسط مفتوح في العقد أولاً.",
+    "collect_opening_first": "سدّد الرصيد الافتتاحي أولاً — هو أقدم مبلغ مستحق على المستأجر.",
+    "opening_balance_stale": "تغيّر الرصيد الافتتاحي منذ فتح النموذج. حدّث البيانات ثم أعد المحاولة.",
     "remaining_after": "المتبقي بعد الدفعة",
     "payment_saved": "تم تسجيل الدفعة.",
     "no_collectable": "لا يوجد قسط قابل للتحصيل حالياً.",
@@ -870,6 +872,8 @@ TRANSLATIONS["en"].update({
     "contract_remaining_total": "Contract total remaining",
     "no_payments_period": "No payments in this period.",
     "collect_oldest_first": "This installment can't be collected directly — collect the oldest unpaid installment first.",
+    "collect_opening_first": "Settle the opening balance first — it is the tenant's oldest amount due.",
+    "opening_balance_stale": "The opening balance changed since this form was opened. Refresh, then try again.",
     "remaining_after": "Remaining after payment",
     "payment_saved": "Payment recorded.",
     "no_collectable": "No installment is collectable right now.",
@@ -1715,6 +1719,9 @@ def all_installment_rows(tenant_id=None, *, contract_id=None, con=None):
     else:
         read = q
     pool = {r["contract_id"]: D(r["s"]) for r in read(paid_sql, paid_params)}
+    for cid, extra in _standing_openings(con).items():
+        if extra > 0 and cid in pool:
+            pool[cid] = max(D0, pool[cid] - extra)
     today = date.today(); out = []
     for r in read(sql, params):
         amt = D(r["amount"]); avail = pool.get(r["contract_id"], D0)
@@ -1837,6 +1844,15 @@ def collection_overview(year=None):
         if row["contract_type"] == "مصروف" or row["status"] == "paid":
             continue
         first_open.setdefault(row["contract_id"], row)
+    # A positive tenant opening is settled before any installment, so while it is
+    # unpaid the contract's installments cannot be collected directly.
+    opening_left = {}
+    for cid, extra in standing_carried().items():
+        b = balances.get(cid)
+        if extra > 0 and b is not None and not b["expense"]:
+            left = max(D0, extra - b["paid"])
+            if left > Decimal("0.005"):
+                opening_left[cid] = left
 
     def add_row(base, **kw):
         if not isinstance(base, dict):
@@ -1882,15 +1898,15 @@ def collection_overview(year=None):
                                 days_late=max(0, (today - due).days),
                                 can_collect=bool(first is not None and first["contract_id"] == row["contract_id"]
                                                  and first["seq"] == row["seq"]
-                                                 and first["due_date"] == row["due_date"])))
+                                                 and first["due_date"] == row["due_date"]
+                                                 and row["contract_id"] not in opening_left)))
         for cid, extra in standing_carried().items():
             if extra <= 0:
                 continue
             b = balances.get(cid)
             if b is None or b["expense"]:
                 continue
-            surplus = max(D0, b["paid"] - b["total"])
-            left = max(D0, extra - surplus)
+            left = max(D0, extra - b["paid"])
             if left <= Decimal("0.005"):
                 continue
             c = q1("""SELECT c.id, c.contract_no, c.tenant_id, c.start_date,
@@ -1905,7 +1921,7 @@ def collection_overview(year=None):
                                 due_date=(sd - timedelta(days=1)).isoformat() if sd else "",
                                 amount=left, paid=D0, remaining=left, overdue=True,
                                 days_late=max(0, (today - sd).days) if sd else 0,
-                                status="overdue", can_collect=False))
+                                status="overdue", can_collect=True))
     else:
         if start_dt and start_dt <= today:
             start_s, end_s, today_ = fy["start_date"], fy["end_date"], today_s()
@@ -1944,7 +1960,9 @@ def collection_overview(year=None):
                                         due_date=(sd - timedelta(days=1)).isoformat() if sd else "",
                                         amount=open_left, paid=D0, remaining=open_left, overdue=True,
                                         days_late=max(0, (today - sd).days) if sd else 0,
-                                        status="overdue", can_collect=False))
+                                        status="overdue",
+                                        can_collect=bool(c["id"] in opening_left
+                                                         and abs(open_left - opening_left[c["id"]]) <= Decimal("0.005"))))
                 insts = q("""SELECT seq, due_date, amount FROM installments
                              WHERE contract_id=? AND due_date BETWEEN ? AND ? AND due_date < ?
                              ORDER BY due_date, seq""", (c["id"], start_s, end_s, today_))
@@ -1958,7 +1976,8 @@ def collection_overview(year=None):
                     lr = life.get((c["id"], inst["seq"]))
                     can = bool(life_first is not None and lr is not None and lr is life_first
                                and lr["due_date"] == inst["due_date"]
-                               and abs(lr["remaining"] - left) <= Decimal("0.005"))
+                               and abs(lr["remaining"] - left) <= Decimal("0.005")
+                               and c["id"] not in opening_left)
                     due_dt = parse_date(inst["due_date"]) or today
                     rows.append(add_row(c, seq=inst["seq"], due_date=inst["due_date"], amount=amt,
                                         paid=use, remaining=left, overdue=True,
@@ -1976,9 +1995,12 @@ def collection_overview(year=None):
                 continue
             first = first_open.get(row["contract_id"])
             rows.append(add_row(row, overdue=False, days_late=0,
-                                can_collect=bool(first is not None and first is row)))
+                                can_collect=bool(first is not None and first is row
+                                                 and row["contract_id"] not in opening_left)))
     rows.sort(key=lambda r: (r["due_date"] or "9999-12-31", r["contract_id"], r["seq"] or 0,
                              0 if r["kind"] == "opening" else 1))
+    for r in rows:
+        r["opening_first"] = r["kind"] != "opening" and r["contract_id"] in opening_left
     overdue_rows = [r for r in rows if r["overdue"]]
     upcoming_rows = [r for r in rows if not r["overdue"]]
     for r in overdue_rows:
@@ -2107,8 +2129,7 @@ def tenant_account(tenant_id, year=None):
     if carrier_id and extra > 0:
         b = balances.get(carrier_id)
         if b is not None and not b["expense"]:
-            surplus = max(D0, b["paid"] - b["total"])
-            opening_overdue = max(D0, extra - surplus)
+            opening_overdue = max(D0, extra - b["paid"])
     scope_ids = [ln["id"] for ln in rep["lines"]]
     contracts_out = []
     for ln in rep["lines"]:
@@ -2136,7 +2157,10 @@ def tenant_account(tenant_id, year=None):
             "seq": r["seq"], "due_date": r["due_date"], "amount": r["amount"],
             "paid": r["paid"], "remaining": r["remaining"], "status": r["status"],
             "overdue": r["status"] == "overdue", "days_late": r["days_late"],
-            "can_collect": bool(first_open.get(r["contract_id"]) is r),
+            "can_collect": bool(first_open.get(r["contract_id"]) is r)
+                           and not (r["contract_id"] == carrier_id and opening_overdue > Decimal("0.005")),
+            "opening_first": bool(r["contract_id"] == carrier_id and opening_overdue > Decimal("0.005")
+                                  and r["status"] != "paid"),
             "wa": info.get("wa", ""),
             "wa_text": reminder_message({**r, "party": tenant["name"]}) if (r["status"] != "paid" and info.get("wa")) else "",
         })
@@ -2201,23 +2225,37 @@ def report_period_text(year=None, start_s=None, end_s=None):
         return f"من {lo} إلى {hi}" if CURRENT_LANG == "ar" else f"{lo} → {hi}"
     return str(year) if year is not None else t("all_years")
 
+def _standing_openings(con=None):
+    """standing_carried() against an existing connection when given."""
+    if con is not None:
+        con.row_factory = sqlite3.Row
+        read = con.execute
+    else:
+        read = q
+    carriers = {}
+    for r in read("SELECT id, tenant_id, status FROM contracts WHERE tenant_id IS NOT NULL AND (contract_type='إيراد' OR contract_type IS NULL) ORDER BY id DESC"):
+        cur = carriers.get(r["tenant_id"])
+        if cur is None or (cur[1] == "ملغي" and r["status"] != "ملغي"):
+            carriers[r["tenant_id"]] = (r["id"], r["status"])
+    out = {}
+    for tid, (cid, status) in carriers.items():
+        if status == "ملغي":
+            continue
+        row = next(iter(read("SELECT opening_balance FROM tenants WHERE id=?", (tid,))), None)
+        if not row or row["opening_balance"] in (None, ""):
+            continue
+        bal = D(row["opening_balance"])
+        if abs(bal) >= Decimal("0.005"):
+            out[cid] = bal
+    return out
+
 def standing_carried():
     """Tenant opening balances folded into their carrier contract, keyed by contract id.
 
     This money belongs to no contract, so every contract-level figure (reports, statements,
     tiles, dashboard) has to add it on top of the contract total — exactly once.
     """
-    carriers = tenant_carrier_map()
-    out = {}
-    for c in q("SELECT id, tenant_id, contract_type FROM contracts WHERE status != 'ملغي'"):
-        if c["contract_type"] == "مصروف" or not c["tenant_id"]:
-            continue
-        if carriers.get(c["tenant_id"]) != c["id"]:
-            continue
-        tn = q1("SELECT opening_balance FROM tenants WHERE id=?", (c["tenant_id"],))
-        if tn and abs(D(tn["opening_balance"])) >= Decimal("0.005"):
-            out[c["id"]] = D(tn["opening_balance"])
-    return out
+    return _standing_openings()
 
 def contract_balances(with_carried=False):
     """Whole-contract net/VAT/total/paid/remaining/credit/overdue keyed by contract id.
@@ -2257,8 +2295,7 @@ def contract_balances(with_carried=False):
             b["remaining"] = max(D0, due - b["paid"])
             b["credit"] = max(D0, b["paid"] - due)
             if extra > 0:
-                surplus = max(D0, b["paid"] - b["total"])
-                b["overdue"] += max(D0, extra - surplus)
+                b["overdue"] += max(D0, extra - b["paid"])
     return out
 
 def standing_overdue():
@@ -2269,8 +2306,7 @@ def standing_overdue():
         b = balances.get(cid)
         if b is None or b["expense"] or extra <= 0:
             continue
-        surplus = max(D0, b["paid"] - b["total"])
-        out += max(D0, extra - surplus)
+        out += max(D0, extra - b["paid"])
     return out
 
 def carried_openings(start_dt, year=None):
@@ -3602,19 +3638,32 @@ def save_payment_record(d, user_id, pid=None, *, installment_seq=None, expected_
     try:
         if installment_seq is not None:
             con.execute("BEGIN IMMEDIATE")
-            first_open = next(
-                (row for row in all_installment_rows(contract_id=d["contract_id"], con=con)
-                 if row["status"] != "paid" and row["contract_type"] != "مصروف"),
-                None,
-            )
-            if (pid is not None or first_open is None or first_open["seq"] != installment_seq
-                    or first_open["due_date"] != due_s or D(amount) > first_open["remaining"]
-                    or first_open["remaining"] != D(expected_remaining)):
-                raise ValueError(
-                    "راجع أحدث رصيد وابدأ بأقدم قسط مفتوح في العقد."
-                    if CURRENT_LANG == "ar" else
-                    "Check the latest balance and start with the oldest unpaid installment."
+            con.row_factory = sqlite3.Row
+            paid_row = con.execute(
+                "SELECT COALESCE(SUM(amount),0) AS s FROM payments WHERE contract_id=? AND COALESCE(voided,0)=0",
+                (d["contract_id"],)).fetchone()
+            extra = _standing_openings(con).get(d["contract_id"], D0)
+            open_left = max(D0, extra - D(paid_row["s"])) if extra > 0 else D0
+            if installment_seq == "opening":
+                if (pid is not None or open_left <= Decimal("0.005") or D(amount) > open_left
+                        or open_left != D(expected_remaining)):
+                    raise ValueError(t("opening_balance_stale"))
+            else:
+                if open_left > Decimal("0.005"):
+                    raise ValueError(t("collect_opening_first") if pid is None else t("collect_oldest_first"))
+                first_open = next(
+                    (row for row in all_installment_rows(contract_id=d["contract_id"], con=con)
+                     if row["status"] != "paid" and row["contract_type"] != "مصروف"),
+                    None,
                 )
+                if (pid is not None or first_open is None or first_open["seq"] != installment_seq
+                        or first_open["due_date"] != due_s or D(amount) > first_open["remaining"]
+                        or first_open["remaining"] != D(expected_remaining)):
+                    raise ValueError(
+                        "راجع أحدث رصيد وابدأ بأقدم قسط مفتوح في العقد."
+                        if CURRENT_LANG == "ar" else
+                        "Check the latest balance and start with the oldest unpaid installment."
+                    )
         if pid is None:
             con.execute("INSERT INTO payments(contract_id,amount,pay_date,due_date,method,receipt_no,notes,created_at) VALUES(?,?,?,?,?,?,?,?)", vals + (now(),))
             audit(user_id, "تسجيل دفعة", f"{d['receipt_no']} | {fmt_money(D(amount))}", con=con)

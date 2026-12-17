@@ -23,7 +23,7 @@ from rento_core import _parse_sort_key
 UI_OK = "#15803D"
 UI_WARN = "#B45309"
 UI_DANGER = "#B91C1C"
-DESKTOP_VERSION = "4.2.3"
+DESKTOP_VERSION = "4.2.4"
 
 FONT_CANDIDATES = ("IBM Plex Sans Arabic", "Segoe UI")
 _FONT_FAMILY = None
@@ -1481,7 +1481,8 @@ class RPMSApp:
     def collect_dashboard_payment(self, row, after=None):
         balance = D(row["remaining"])
         fields = self._payment_form_fields()
-        due_text = row.get("due_date") or "—"
+        is_opening = row.get("kind") == "opening"
+        due_text = t("opening_balance_due") if is_opening else (row.get("due_date") or "—")
 
         def preview(data):
             try: amount = D(collection_payment_amount(data["amount"]))
@@ -1495,9 +1496,14 @@ class RPMSApp:
             ]
 
         def save(data):
-            data.update(contract_id=row["contract_id"], due_date=row["due_date"] or "")
-            save_payment_record(data, self.user["id"], installment_seq=row["seq"],
-                                expected_remaining=balance)
+            if is_opening:
+                data.update(contract_id=row["contract_id"], due_date="")
+                save_payment_record(data, self.user["id"], installment_seq="opening",
+                                    expected_remaining=balance)
+            else:
+                data.update(contract_id=row["contract_id"], due_date=row["due_date"] or "")
+                save_payment_record(data, self.user["id"], installment_seq=row["seq"],
+                                    expected_remaining=balance)
             self.root.after_idle(after or self.dashboard)
 
         title = t("record_payment")
@@ -1522,7 +1528,8 @@ class RPMSApp:
 
         def save(data):
             data.update(contract_id=contract_id, due_date="")
-            save_payment_record(data, self.user["id"])
+            save_payment_record(data, self.user["id"], installment_seq="opening",
+                                expected_remaining=balance)
             self.root.after_idle(after or self.dashboard)
 
         title = t("record_payment")
@@ -1597,11 +1604,11 @@ class RPMSApp:
         def record():
             if not can_pay:
                 return
-            if first_collect is not None:
+            if acc["opening_overdue"] > D("0.005") and acc.get("carrier_contract_id"):
+                self.collect_opening_payment(acc, after=lambda: self.tenant_account(tenant_id, year))
+            elif first_collect is not None:
                 row = {**first_collect, "party": acc["name"], "kind": "installment"}
                 self.collect_dashboard_payment(row, after=lambda: self.tenant_account(tenant_id, year))
-            elif acc["opening_overdue"] > D("0.005") and acc.get("carrier_contract_id"):
-                self.collect_opening_payment(acc, after=lambda: self.tenant_account(tenant_id, year))
             else:
                 messagebox.showinfo(t("tenant_account"), t("no_collectable"), parent=self.root)
 
@@ -1609,15 +1616,15 @@ class RPMSApp:
             if not acc["wa"]:
                 messagebox.showinfo(t("wa_reminder_title"), t("no_wa_number"), parent=self.root); return
             overdue_inst = next((i for i in acc["installments"] if i["overdue"] and not i["expense"] and i["wa_text"]), None)
-            if overdue_inst:
-                self.remind_whatsapp({**overdue_inst, "party": acc["name"], "kind": "installment", "wa": acc["wa"]},
-                                     wa_text=overdue_inst["wa_text"])
-            elif acc["opening_wa_text"]:
+            if acc["opening_overdue"] > D("0.005") and acc["opening_wa_text"]:
                 carrier = next((c for c in acc["contracts"] if c["id"] == acc.get("carrier_contract_id")), {})
                 self.remind_whatsapp({"kind": "opening", "party": acc["name"], "wa": acc["wa"],
                                       "remaining": acc["opening_overdue"], "due_date": "",
                                       "contract_no": carrier.get("contract_no", ""), "unit": carrier.get("unit", "")},
                                      wa_text=acc["opening_wa_text"])
+            elif overdue_inst:
+                self.remind_whatsapp({**overdue_inst, "party": acc["name"], "kind": "installment", "wa": acc["wa"]},
+                                     wa_text=overdue_inst["wa_text"])
             else:
                 open_inst = next((i for i in acc["installments"] if i["remaining"] > D("0.005") and not i["expense"]), None)
                 if open_inst:
@@ -2030,7 +2037,7 @@ class RPMSApp:
             if row["kind"] == "opening":
                 notes.insert(0, t("opening_balance_due"))
             elif not row["can_collect"]:
-                notes.append(t("collect_oldest_first"))
+                notes.append(t("collect_opening_first") if row.get("opening_first") else t("collect_oldest_first"))
             view["note"].configure(text=" · ".join(notes))
             fu = row.get("followup") or {}
             fu_lines = []
@@ -3240,7 +3247,7 @@ class RPMSApp:
                         opening = D(r["opening"])
                     paid = D(r["paid"])
                     diff = opening + base_due - paid
-                    opening_left = max(D0, opening - max(D0, paid - base_due))
+                    opening_left = max(D0, opening - paid)
                     base[(r["uid"] or f"id:{r['id']}")] = {"row": r, "expense": is_expense, "cancelled": is_cancelled,
                         "opening": opening, "base_due": base_due, "paid": paid,
                         "rem": max(D0, diff), "credit": max(D0, -diff),
@@ -5975,7 +5982,7 @@ class RPMSApp:
         total_paid = sum((D(p["amount"]) for p in payments), D0)
         final_balance = (opening_bal + total_due_all) - total_paid
         credit_amt = max(D0, -final_balance)
-        opening_left = max(D0, opening_bal - max(D0, total_paid - total_due_all))
+        opening_left = max(D0, opening_bal - total_paid)
         inst_rows = all_installment_rows(tenant_id)
         overdue_amt = sum((i["remaining"] for i in inst_rows if i["status"] == "overdue"), D0) + opening_left
         paid_by_contract = {}
