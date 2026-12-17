@@ -3,6 +3,8 @@
 Kept for the Windows desktop app. All accounting logic, database access and
 export helpers live in rento_core.py, which also runs inside the Android app.
 """
+import os
+import sys
 import tkinter as tk
 import tkinter.font as tkfont
 import tempfile
@@ -25,6 +27,83 @@ DESKTOP_VERSION = "4.2.0"
 
 FONT_CANDIDATES = ("IBM Plex Sans Arabic", "Segoe UI")
 _FONT_FAMILY = None
+BRAND_IMAGE_REFS = []
+
+
+def resource_path(*parts):
+    """Bundled resource path that works from source and inside PyInstaller onefile."""
+    base = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
+    return os.path.join(base, *parts)
+
+
+def brand_asset_path(*parts):
+    return resource_path("assets", "branding", *parts)
+
+
+def load_brand_image(path, master=None):
+    """Load a brand PNG as tk.PhotoImage and keep a reference so Tk never GCs it."""
+    if not os.path.exists(path):
+        return None
+    try:
+        img = tk.PhotoImage(master=master, file=path)
+    except (tk.TclError, RuntimeError):
+        return None
+    BRAND_IMAGE_REFS.append(img)
+    return img
+
+
+def _icon_photos(win):
+    root = win._root() if isinstance(win, tk.Toplevel) else win
+    photos = getattr(root, "_rento_icon_photos", None)
+    if photos is None:
+        photos = []
+        for name in ("rento-icon-32.png", "rento-icon-48.png"):
+            path = brand_asset_path("windows", name)
+            if os.path.exists(path):
+                try:
+                    img = tk.PhotoImage(master=root, file=path)
+                except tk.TclError:
+                    continue
+                BRAND_IMAGE_REFS.append(img)
+                photos.append(img)
+        root._rento_icon_photos = photos
+    return photos
+
+
+def set_window_icon(win):
+    ico = brand_asset_path("rento.ico")
+    try:
+        if os.path.exists(ico):
+            win.iconbitmap(ico)
+            win.iconbitmap(default=ico)
+    except tk.TclError:
+        pass
+    photos = _icon_photos(win)
+    if photos:
+        try:
+            win.iconphoto(False, *photos)
+            win.iconphoto(True, *photos)
+        except tk.TclError:
+            pass
+
+
+def apply_app_icon(window):
+    """Apply rento.ico to this window/taskbar and to every toplevel opened later."""
+    set_window_icon(window)
+    if getattr(window, "_rento_icon_hook", False):
+        return
+    window._rento_icon_hook = True
+
+    def _on_map(event):
+        w = event.widget
+        if isinstance(w, (tk.Tk, tk.Toplevel)) and not getattr(w, "_rento_icon_applied", False):
+            w._rento_icon_applied = True
+            set_window_icon(w)
+
+    try:
+        window.bind_all("<Map>", _on_map, add="+")
+    except tk.TclError:
+        pass
 
 
 def ui_font_family():
@@ -57,6 +136,7 @@ class LoginWindow:
         anchor = "e" if arabic else "w"
         root.title(f"RENTO - {t('login')}")
         root.configure(bg=TH["panel"])
+        apply_app_icon(root)
         root.minsize(1, 1)
         root.resizable(False, False)
         width = min(820, root.winfo_screenwidth() - 48)
@@ -72,12 +152,16 @@ class LoginWindow:
         brand.pack(side=edge, fill="y")
         brand.pack_propagate(False)
         title = tk.Frame(brand, bg=navy)
-        title.pack(expand=True, fill="x", padx=28)
-        tk.Label(title, text="RENTO", bg=navy, fg="#FFFFFF",
-                 font=(ui_font_family(), 36, "bold")).pack(anchor=anchor)
+        title.pack(expand=True, fill="x", padx=20)
+        self.brand_logo = load_brand_image(brand_asset_path("windows", "rento-logo-login.png"), root)
+        if self.brand_logo is not None:
+            tk.Label(title, image=self.brand_logo, bg=navy, bd=0,
+                     highlightthickness=0).pack(anchor="center")
+        else:
+            tk.Label(title, text="RENTO", bg=navy, fg="#FFFFFF",
+                     font=(ui_font_family(), 36, "bold")).pack(anchor="center")
         tk.Label(title, text="إدارة العقارات والإيجارات" if arabic else "Property & rent management",
-                 bg=navy, fg=gold_soft, font=(ui_font_family(), 12)).pack(anchor=anchor, pady=(4, 18))
-        tk.Frame(title, bg=gold, width=42, height=3).pack(anchor=anchor)
+                 bg=navy, fg=gold_soft, font=(ui_font_family(), 12)).pack(anchor="center", pady=(14, 0))
 
         form = tk.Frame(root, bg=TH["panel"], padx=34)
         form.pack(fill="x", expand=True)
@@ -156,6 +240,7 @@ class RPMSApp:
         self.user = dict(user) if user is not None else {}
         root.title(f"RENTO 4 - {self.user['full_name']}")
         root.configure(bg=TH["bg"])
+        apply_app_icon(root)
         self.fullscreen = bool(root.attributes("-fullscreen"))
         if self.fullscreen:
             root.attributes("-fullscreen", True)
@@ -293,11 +378,15 @@ class RPMSApp:
         side = "right" if arabic else "left"
         inner_edge = "left" if arabic else "right"
         family = ui_font_family()
-        logo = tk.Frame(self.sidebar, bg=TH["sidebar_bg"], padx=14, pady=20)
+        logo = tk.Frame(self.sidebar, bg=TH["sidebar_bg"], padx=16, pady=16)
         logo.pack(fill="x")
-        tk.Frame(logo, bg=TH["gold"], width=4, height=24).pack(side=side, padx=(0, 9) if arabic else (9, 0))
-        tk.Label(logo, text="RENTO", bg=TH["sidebar_bg"], fg=TH["logo_fg"],
-                 font=(family, get_font_size(17), "bold")).pack(side=side)
+        self.sidebar_logo = load_brand_image(brand_asset_path("windows", "rento-logo-sidebar.png"), self.root)
+        if self.sidebar_logo is not None:
+            tk.Label(logo, image=self.sidebar_logo, bg=TH["sidebar_bg"], bd=0,
+                     highlightthickness=0).pack(anchor="center")
+        else:
+            tk.Label(logo, text="RENTO", bg=TH["sidebar_bg"], fg=TH["logo_fg"],
+                     font=(family, get_font_size(17), "bold")).pack(anchor="center")
         nav = tk.Frame(self.sidebar, bg=TH["sidebar_bg"])
         nav.pack(fill="both", expand=True)
         groups = [

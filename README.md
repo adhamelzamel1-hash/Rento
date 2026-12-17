@@ -45,6 +45,9 @@ An Arabic/English property-management app for Windows and Android sharing one ac
 
 <table>
   <tr>
+    <td align="center" colspan="2"><img src="docs/screenshots/pc-login.png" width="420" alt="تسجيل الدخول Login"><br>تسجيل الدخول · Login</td>
+  </tr>
+  <tr>
     <td align="center"><img src="docs/screenshots/pc-01-dashboard.png" width="420" alt="لوحة التحكم Dashboard"><br>لوحة التحكم · Dashboard</td>
     <td align="center"><img src="docs/screenshots/pc-02-contracts.png" width="420" alt="العقود وتحديد عدة عقود Contracts"><br>العقود وتحديد عدة عقود · Contracts</td>
   </tr>
@@ -135,8 +138,10 @@ python rento.py
 لبناء ملف تنفيذي واحد:
 
 ```powershell
-python -m PyInstaller --onefile --windowed --name Rento rento.py
+python -m PyInstaller --noconfirm Rento.spec
 ```
+
+يستخدم `Rento.spec` أيقونة `assets/branding/rento.ico` ويضمّن كل شعارات العلامة داخل الملف التنفيذي.
 
 تُخزَّن البيانات في `rpms.db` بجوار الملف. خُذ نسخة احتياطية قبل فتح قاعدة بيانات قديمة بنسخة أحدث.
 
@@ -245,8 +250,10 @@ python rento.py
 To build a single executable:
 
 ```powershell
-python -m PyInstaller --onefile --windowed --name Rento rento.py
+python -m PyInstaller --noconfirm Rento.spec
 ```
+
+`Rento.spec` uses `assets/branding/rento.ico` as the executable icon and bundles all brand images inside the onefile executable.
 
 Data is stored in `rpms.db` next to the executable. Take a backup before opening an old database with a newer version.
 

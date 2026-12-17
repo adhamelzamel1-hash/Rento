@@ -81,7 +81,7 @@ public class MainActivity extends FragmentActivity {
         web = new WebView(this);
         setContentView(web, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        web.setBackgroundColor(0xFFF1F5F9);
+        web.setBackgroundColor(0xFF0F1E3D);
         web.setFocusable(true);
         web.setFocusableInTouchMode(true);
         web.requestFocus();

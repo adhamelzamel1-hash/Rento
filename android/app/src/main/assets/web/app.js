@@ -1926,6 +1926,13 @@ async function renderSettings() {
   const themes = (S.boot.themes || []).map((t) => `<option value="${t.value}" ${t.value === S.boot.theme ? "selected" : ""}>${esc(t.label)}</option>`).join("");
   const years = (S.boot.years || []).map((y) => `<option value="${y.year}" ${y.year === S.boot.active_year ? "selected" : ""}>${y.year}</option>`).join("");
   view.innerHTML = `
+    <div class="card brand-card">
+      <img class="brand-card-icon" src="branding/rento-icon.png" alt="RENTO" draggable="false">
+      <div class="brand-card-text">
+        <div class="brand-card-title" dir="ltr">RENTO</div>
+        <div class="brand-card-sub">${esc(S.lang === "ar" ? "إدارة العقارات والإيجارات" : "Property & rent management")}</div>
+      </div>
+    </div>
     <div class="card">
       <div class="rowline"><span class="t">${esc(S.user.name || S.user.username)}</span><span class="badge blue">${esc(S.user.role)}</span></div>
       <div class="actions">
@@ -2013,7 +2020,10 @@ async function renderSettings() {
     <div class="fab-row" style="margin-top:6px">
       <button class="btn red" id="set-logout">${esc(L("logout"))}</button>
     </div>
-    <div class="empty" style="padding:10px">${esc(S.boot.app.version)}</div>`;
+    <div class="card about-card">
+      <img class="about-logo" src="branding/rento-logo-transparent.png" alt="RENTO" draggable="false">
+      <div class="about-ver" dir="ltr">${esc(S.boot.app.version)}</div>
+    </div>`;
 
   view.querySelectorAll("[data-lang]").forEach((b) => {
     b.onclick = async () => {

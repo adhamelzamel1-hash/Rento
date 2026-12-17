@@ -66,7 +66,8 @@ def _session_drop(token):
 
 EXPORT_ROOT = os.path.join(HERE, "exports")
 WEB_ROOT = os.path.join(HERE, "web")
-STATIC_FILES = {"", "index.html", "app.js", "style.css", "manifest.json", "icon.svg"}
+STATIC_FILES = {"", "index.html", "app.js", "style.css", "manifest.json", "icon.svg",
+                "branding/rento-logo-transparent.png", "branding/rento-icon.png"}
 
 
 class ApiError(svc.ApiError):

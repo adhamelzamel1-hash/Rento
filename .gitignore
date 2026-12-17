@@ -17,6 +17,7 @@ work/
 dist/
 build/
 *.spec
+!Rento.spec
 
 # Android build outputs
 android/.gradle/

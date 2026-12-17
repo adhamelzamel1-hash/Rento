@@ -57,15 +57,9 @@ html, body {
   box-shadow: 0 24px 60px rgba(0, 0, 0, .45);
 }
 
-.brand { display: flex; align-items: center; gap: 14px; margin-bottom: 22px; }
-.brand-mark {
-  width: 52px; height: 52px; border-radius: 15px;
-  background: linear-gradient(135deg, var(--accent), var(--cyan));
-  display: grid; place-items: center;
-  font-size: 26px; font-weight: 800; color: #fff;
-}
-.brand h1 { margin: 0; font-size: 22px; }
-.brand p { margin: 2px 0 0; color: var(--muted); font-size: 13px; }
+.brand { display: flex; flex-direction: column; align-items: center; text-align: center; margin-bottom: 24px; }
+.brand-logo { display: block; width: 200px; max-width: 80%; height: auto; object-fit: contain; margin-bottom: 12px; user-select: none; -webkit-user-drag: none; }
+.brand p { margin: 0; color: var(--muted); font-size: 13px; }
 
 .lbl { display: block; margin: 14px 0 6px; font-size: 13px; color: var(--muted); }
 
@@ -335,16 +329,35 @@ label.lbl { pointer-events: none; }
 .login-card input:focus { border-color: var(--gold); box-shadow: 0 0 0 3px rgba(201, 162, 39, .35); }
 .login-card .btn.primary { background: var(--gold); color: var(--navy); }
 .login-card .link { color: var(--gold-soft); }
-.brand-mark { background: linear-gradient(135deg, var(--gold), #A8841B); color: var(--navy); }
+@media (max-height: 520px) {
+  .login { align-items: flex-start; padding-top: calc(14px + var(--safe-top)); padding-bottom: 14px; }
+  .login-card { padding-top: 18px; }
+}
 
 .topbar {
   background: var(--navy); color: var(--on-navy);
   border-bottom-color: var(--navy-line);
   backdrop-filter: none; -webkit-backdrop-filter: none;
 }
+.topbar-center { flex: 1; display: flex; align-items: center; justify-content: center; gap: 8px; min-width: 0; }
+.topbar-logo { width: 32px; height: 32px; border-radius: 8px; flex: none; display: block; user-select: none; -webkit-user-drag: none; }
+.topbar-center .topbar-title { flex: 0 1 auto; min-width: 0; }
 .topbar-title { color: var(--on-navy); }
 .topbar .icon-btn { background: var(--navy-soft); color: var(--on-navy); }
 .topbar .sync-pill { color: var(--on-navy-muted); }
+
+/* settings branding */
+.brand-card {
+  display: flex; align-items: center; gap: 14px;
+  background: var(--navy); border-color: var(--navy-line); color: var(--on-navy);
+}
+.brand-card-icon { width: 60px; height: 60px; border-radius: 14px; flex: none; display: block; user-select: none; -webkit-user-drag: none; }
+.brand-card-text { min-width: 0; }
+.brand-card-title { font-weight: 800; font-size: 18px; letter-spacing: .04em; color: var(--on-navy); }
+.brand-card-sub { margin-top: 3px; font-size: 12.5px; color: var(--on-navy-muted); }
+.about-card { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 8px; background: var(--navy); border-color: var(--navy-line); }
+.about-logo { display: block; width: 200px; max-width: 70%; height: auto; object-fit: contain; user-select: none; -webkit-user-drag: none; }
+.about-ver { color: var(--on-navy-muted); font-size: 12.5px; }
 
 .bottomnav {
   background: var(--navy); border-top-color: var(--navy-line);
