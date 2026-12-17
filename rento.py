@@ -23,7 +23,7 @@ from rento_core import _parse_sort_key
 UI_OK = "#15803D"
 UI_WARN = "#B45309"
 UI_DANGER = "#B91C1C"
-DESKTOP_VERSION = "4.2.1"
+DESKTOP_VERSION = "4.2.2"
 
 FONT_CANDIDATES = ("IBM Plex Sans Arabic", "Segoe UI")
 _FONT_FAMILY = None
@@ -387,8 +387,16 @@ class RPMSApp:
         else:
             tk.Label(logo, text="RENTO", bg=TH["sidebar_bg"], fg=TH["logo_fg"],
                      font=(family, get_font_size(17), "bold")).pack(anchor="center")
-        nav = tk.Frame(self.sidebar, bg=TH["sidebar_bg"])
-        nav.pack(fill="both", expand=True)
+        nav_wrap = tk.Frame(self.sidebar, bg=TH["sidebar_bg"])
+        nav_wrap.pack(fill="both", expand=True)
+        self._nav_canvas = tk.Canvas(nav_wrap, bg=TH["sidebar_bg"], highlightthickness=0, bd=0)
+        self._nav_scroll = ttk.Scrollbar(nav_wrap, orient="vertical", command=self._nav_canvas.yview,
+                                         style="App.Vertical.TScrollbar")
+        self._nav_sb_side = inner_edge
+        self._nav_canvas.configure(yscrollcommand=self._nav_scroll.set)
+        self._nav_canvas.pack(side=side, fill="both", expand=True)
+        nav = tk.Frame(self._nav_canvas, bg=TH["sidebar_bg"])
+        self._nav_window = self._nav_canvas.create_window((0, 0), window=nav, anchor="nw", width=216)
         groups = [
             ("group_main", [("dashboard", "◉", self.dashboard)]),
             ("group_properties", [("properties", "🏢", self.properties), ("units", "🚪", self.units),
@@ -418,7 +426,7 @@ class RPMSApp:
             self.nav_groups.append(group_key)
             tk.Label(nav, text=t(group_key), bg=TH["sidebar_bg"], fg=TH["sidebar_group"],
                      font=(family, get_font_size(8), "bold"),
-                     anchor="e" if arabic else "w").pack(fill="x", padx=18, pady=(14, 4))
+                     anchor="e" if arabic else "w").pack(fill="x", padx=18, pady=(10, 2))
             for key, icon, cmd in visible:
                 self._page_builders[key] = cmd
                 self._page_titles[key] = titles[key]
@@ -430,13 +438,67 @@ class RPMSApp:
                                 anchor="e" if arabic else "w",
                                 bg=TH["sidebar_bg"], fg=TH["sidebar_fg"],
                                 activebackground=TH["sidebar_hover"], activeforeground=TH["sidebar_hover_fg"],
-                                bd=0, relief="flat", padx=14, pady=8, font=nav_font, cursor="hand2")
+                                bd=0, relief="flat", padx=14, pady=6, font=nav_font, cursor="hand2")
                 btn.pack(side=side, fill="x", expand=True)
                 btn.bind("<Enter>", lambda event, k=key: self._nav_hover(k, True))
                 btn.bind("<Leave>", lambda event, k=key: self._nav_hover(k, False))
                 self.menu_buttons[key] = btn
                 self.nav_items[key] = {"row": row, "bar": bar, "btn": btn, "icon": icon, "title": titles[key]}
                 self.nav_pages[key] = "sidebar"
+        self._nav_body = nav
+        nav.bind("<Configure>", self._fit_sidebar_scroll)
+        self._nav_canvas.bind("<Configure>", self._fit_sidebar_scroll)
+        self._bind_sidebar_wheel(self.sidebar)
+        tk.Label(nav, text=" ", bg=TH["sidebar_bg"], font=(family, 1)).pack(fill="x")
+
+    def _fit_sidebar_scroll(self, event=None):
+        try:
+            nav = self._nav_body
+            width = self._nav_canvas.winfo_width()
+            self._nav_canvas.itemconfigure(self._nav_window, width=max(width, 120))
+            height = nav.winfo_reqheight()
+            self._nav_canvas.configure(scrollregion=(0, 0, max(width, 120), height))
+            need = height > self._nav_canvas.winfo_height() + 1
+            if need and not self._nav_scroll.winfo_ismapped():
+                self._nav_scroll.pack(side=self._nav_sb_side, fill="y", before=self._nav_canvas)
+            elif not need and self._nav_scroll.winfo_ismapped():
+                self._nav_scroll.pack_forget()
+                self._nav_canvas.yview_moveto(0)
+        except (tk.TclError, AttributeError):
+            pass
+
+    def _bind_sidebar_wheel(self, widget):
+        def on_wheel(event):
+            try:
+                if self._nav_body.winfo_reqheight() > self._nav_canvas.winfo_height() + 1:
+                    self._nav_canvas.yview_scroll(int(-event.delta / 120), "units")
+                    return "break"
+            except (tk.TclError, AttributeError):
+                pass
+        widget.bind("<MouseWheel>", on_wheel, add="+")
+        for child in widget.winfo_children():
+            self._bind_sidebar_wheel(child)
+
+    def _nav_ensure_visible(self, key):
+        item = getattr(self, "nav_items", {}).get(key)
+        canvas = getattr(self, "_nav_canvas", None)
+        body = getattr(self, "_nav_body", None)
+        if not item or canvas is None or body is None:
+            return
+        try:
+            total = max(body.winfo_reqheight(), 1)
+            view_h = canvas.winfo_height()
+            if total <= view_h + 1:
+                return
+            top = item["row"].winfo_y()
+            bottom = top + item["row"].winfo_height()
+            cur_top = canvas.canvasy(0)
+            if top < cur_top:
+                canvas.yview_moveto(max(0.0, (top - 8) / total))
+            elif bottom > cur_top + view_h:
+                canvas.yview_moveto(min(1.0, (bottom - view_h + 8) / total))
+        except tk.TclError:
+            pass
 
     def _nav_hover(self, key, entering):
         item = self.nav_items.get(key)
@@ -472,6 +534,7 @@ class RPMSApp:
         title = getattr(self, "_page_titles", {}).get(key)
         if title:
             self.set_page_title(title)
+        self._nav_ensure_visible(key)
 
     def navigate(self, key):
         command = getattr(self, "_page_builders", {}).get(key)
@@ -683,7 +746,7 @@ class RPMSApp:
         family = ui_font_family()
         strip = tk.Frame(parent, bg=TH["bg"])
         strip.kpi_strip = True
-        strip.pack(fill="x", padx=16, pady=(4, 10))
+        strip.pack(fill="x", padx=16, pady=(2, 8))
         n = len(cards)
         labels = []
         for i, (label, value, color) in enumerate(cards):
@@ -694,11 +757,11 @@ class RPMSApp:
             card.grid(row=0, column=col, sticky="nsew", padx=4)
             tk.Frame(card, bg=color, height=3).pack(fill="x")
             texts = tk.Frame(card, bg=TH["card"])
-            texts.pack(side=side, fill="x", expand=True, padx=12, pady=8)
+            texts.pack(side=side, fill="x", expand=True, padx=12, pady=(5, 5))
             tk.Label(texts, text=label, bg=TH["card"], fg=TH["muted"],
-                     font=(family, get_font_size(10))).pack(anchor=anchor)
+                     font=(family, get_font_size(9))).pack(anchor=anchor)
             val = tk.Label(texts, text=value, bg=TH["card"], fg=TH["text"],
-                           font=(family, get_font_size(16), "bold"))
+                           font=(family, get_font_size(15), "bold"))
             val.pack(anchor=anchor)
             labels.append(val)
         return labels
@@ -808,7 +871,48 @@ class RPMSApp:
                 if idx < len(v): need = max(need, cell_font.measure(str(v[idx])))
             tree.column(key, width=min(max(int(need) + 26, 60), 320))
 
-    def make_table(self, title, columns, rows, on_add=None, on_edit=None, on_delete=None, extra_tree=None, delete_label=None, add_label=None, toolbar_extra=None, kpis=None):
+    def _make_details_panel(self, details, side, opposite, family, pad):
+        """Bottom details card for table pages: shows the selected row's key fields."""
+        arabic = CURRENT_LANG == "ar"
+        anchor = "e" if arabic else "w"
+        panel = tk.Frame(self.content, bg=TH["card"], highlightbackground=TH["card_border"], highlightthickness=1)
+        panel.pack(side="bottom", fill="x", padx=pad, pady=(0, 10))
+        head = tk.Frame(panel, bg=TH["card"])
+        head.pack(fill="x", padx=14, pady=(8, 2))
+        tk.Label(head, text=details.get("title", ""), bg=TH["card"], fg=TH["text"],
+                 font=(family, get_font_size(11), "bold")).pack(side=side)
+        hint = tk.Label(head, text=t("select_row_hint"), bg=TH["card"], fg=TH["muted"],
+                        font=(family, get_font_size(9)))
+        hint.pack(side=opposite)
+        body = tk.Frame(panel, bg=TH["card"])
+        body.pack(fill="x", padx=10, pady=(0, 2))
+        cols, rows = 4, 2
+        for c in range(cols):
+            body.grid_columnconfigure(c, weight=1, uniform="tabledet")
+        grid, cells = {}, []
+        for i in range(cols * rows):
+            r, c = divmod(i, cols)
+            if arabic:
+                c = cols - 1 - c
+            if (r, c) not in grid:
+                cell = tk.Frame(body, bg=TH["card"])
+                cell.grid(row=r, column=c, sticky="new", padx=4, pady=2)
+                lab = tk.Label(cell, text=" ", bg=TH["card"], fg=TH["muted"],
+                               font=(family, get_font_size(8), "bold"), anchor=anchor,
+                               justify=("right" if arabic else "left"))
+                lab.pack(fill="x")
+                val = tk.Label(cell, text=" ", bg=TH["card"], fg=TH["text"],
+                               font=(family, get_font_size(10)), anchor=anchor,
+                               justify=("right" if arabic else "left"))
+                val.pack(fill="x")
+                grid[(r, c)] = (lab, val)
+            cells.append(grid[(r, c)])
+        btns = tk.Frame(panel, bg=TH["card"])
+        btns.pack(fill="x", padx=12, pady=(2, 8))
+        panel._det = {"hint": hint, "cells": cells, "btns": btns}
+        return panel
+
+    def make_table(self, title, columns, rows, on_add=None, on_edit=None, on_delete=None, extra_tree=None, delete_label=None, add_label=None, toolbar_extra=None, kpis=None, details=None):
         self.clear()
         self.header(title)
         arabic = CURRENT_LANG == "ar"
@@ -844,7 +948,8 @@ class RPMSApp:
                          highlightbackground=TH["card_border"], highlightthickness=1)
         actions = tk.Frame(self.content, bg=TH["bg"])
         actions.pack(fill="x", padx=pad, pady=(0, 8))
-        frame.pack(fill="both", expand=True, padx=pad, pady=(0, 12))
+        details_panel = self._make_details_panel(details, side, opposite, family, pad) if details else None
+        frame.pack(fill="both", expand=True, padx=pad, pady=(0, 8))
         keys = [column[0] for column in columns]
         priority = {
             "no": ("no", "party", "unit", "status", "period", "total", "vat", "type"),
@@ -872,6 +977,44 @@ class RPMSApp:
         self.table_shell(frame, tree)
 
         selection_buttons = []
+
+        det_buttons = []
+        if details_panel is not None:
+            for label, command in (details.get("buttons") or ()):
+                det_btn = tk.Button(details_panel._det["btns"], text=label,
+                                    command=lambda cmd=command: cmd(tree),
+                                    bg=TH["card"], fg=TH["text"], activebackground=TH["btn2_hover"],
+                                    activeforeground=TH["text"], disabledforeground=TH["muted"],
+                                    highlightbackground=TH["card_border"], highlightthickness=1,
+                                    padx=10, pady=3, bd=0, relief="flat",
+                                    font=(family, get_font_size(9), "bold"), cursor="hand2",
+                                    state="disabled")
+                det_btn.pack(side=side, padx=(0, 6))
+                det_buttons.append(det_btn)
+
+        def render_details(selection):
+            if details_panel is None:
+                return
+            dstate = details_panel._det
+            dstate["hint"].configure(text="" if len(selection) == 1 else t("select_row_hint"))
+            for det_btn in det_buttons:
+                det_btn.configure(state="normal" if selection else "disabled")
+            pairs = []
+            if len(selection) == 1:
+                try:
+                    values = tree.item(selection[0], "values")
+                except tk.TclError:
+                    values = ()
+                renderer = details.get("fields")
+                if renderer:
+                    pairs = list(renderer(values) or [])
+            for i, (lab, val) in enumerate(dstate["cells"]):
+                pair = pairs[i] if i < len(pairs) else None
+                lab.configure(text=str(pair[0]) if pair else " ")
+                text = str(pair[1]) if pair else " "
+                if len(text) > 42:
+                    text = text[:41] + "…"
+                val.configure(text=text)
 
         def button(label, command, kind="secondary", needs_selection=False):
             if kind == "primary":
@@ -921,6 +1064,7 @@ class RPMSApp:
                 control.configure(state=state)
             if sel_count_lbl is not None:
                 sel_count_lbl.configure(text=(t("selected_count") % f"{len(selection):,}") if selection else "")
+            render_details(selection)
 
         tree.bind("<<TreeviewSelect>>", update_actions)
         tree.bind("<Control-f>", lambda event: search_entry.focus_set())
@@ -1654,18 +1798,80 @@ class RPMSApp:
         heads = {"party": t("party"), "unit": t("unit"), "contract": t("contract"),
                  "due": t("due_date"), "status": t("status"), "remaining": t("remaining"),
                  "installment": t("installment_label")}
-        widths = {"party": 116, "unit": 122, "contract": 84, "due": 90, "status": 120,
-                  "remaining": 92, "installment": 52}
+        base_widths = {"party": 124, "unit": 116, "contract": 80, "due": 90, "status": 144,
+                       "remaining": 100, "installment": 60}
+        min_widths = {"contract": 72, "due": 84, "status": 104, "remaining": 92, "installment": 46}
+        status_w = {"px": None}
+
+        def status_base_width():
+            if status_w["px"] is None:
+                status_w["px"] = 144
+                try:
+                    font = tkfont.Font(family=ui_font_family(), size=get_font_size(9))
+                    vals = [font.measure("● " + status_label(r)) + 34 for r in rows[:60]]
+                    status_w["px"] = max([144] + vals)
+                except Exception:
+                    pass
+            return status_w["px"]
+        dash_style = ttk.Style()
+        dash_font = (ui_font_family(), get_font_size(9))
+        dash_style.configure("Dash.Treeview", rowheight=max(26, get_font_size(9) + 17),
+                             font=dash_font, background=TH["card"], fieldbackground=TH["card"],
+                             foreground=TH["text"], borderwidth=0, relief="flat")
+        dash_style.map("Dash.Treeview", background=[("selected", TH["table_sel_bg"])],
+                       foreground=[("selected", TH["table_sel_fg"])])
+        dash_style.configure("Dash.Treeview.Heading", font=(ui_font_family(), get_font_size(9), "bold"),
+                             background=TH["table_head_bg"], foreground=TH["table_head_fg"],
+                             borderwidth=0, relief="flat", padding=(6, 4))
+        dash_style.map("Dash.Treeview.Heading", background=[("active", TH["table_head_bg"])],
+                       foreground=[("active", TH["table_head_fg"])])
         tree = ttk.Treeview(tree_wrap, columns=columns, show="headings", height=6, selectmode="browse",
+                            style="Dash.Treeview",
                             displaycolumns=columns[::-1] if arabic else columns)
         for c in columns:
             tree.heading(c, text=heads[c], anchor="e" if arabic and c in ("party", "unit") else "center")
-            tree.column(c, width=widths[c], anchor="e" if arabic and c in ("party", "unit") else "center")
+            tree.column(c, width=base_widths[c], minwidth=40, stretch=False,
+                        anchor="e" if arabic and c in ("party", "unit") else "center")
+
+        def fit_columns(event=None):
+            avail = int(tree.winfo_width()) - 6
+            if avail <= 60:
+                return
+            base_widths["status"] = status_base_width()
+            min_widths["status"] = max(100, base_widths["status"] - 40)
+            total_all = sum(base_widths[c] for c in columns)
+            total_six = total_all - base_widths["installment"]
+            if avail >= total_all:
+                shown = list(columns)
+            elif avail >= total_six:
+                shown = [c for c in columns if c != "installment"]
+            else:
+                shown = [c for c in columns if c not in ("installment", "contract")]
+            tree.configure(displaycolumns=shown[::-1] if arabic else shown)
+            total = sum(base_widths[c] for c in shown)
+            if avail >= total:
+                extra = avail - total
+                w_party = base_widths["party"] + int(extra * 0.55)
+                w_unit = base_widths["unit"] + (extra - int(extra * 0.55))
+                others = {c: base_widths[c] for c in shown if c not in ("party", "unit")}
+            else:
+                factor = avail / total
+                others = {c: max(min_widths[c], int(base_widths[c] * factor))
+                          for c in shown if c not in ("party", "unit")}
+                rest = max(172, avail - sum(others.values()))
+                w_party = max(100, int(rest * 0.56))
+                w_unit = max(72, rest - w_party)
+            tree.column("party", width=w_party)
+            tree.column("unit", width=w_unit)
+            for c, w in others.items():
+                tree.column(c, width=w)
+            tree.xview_moveto(0)
+        tree.bind("<Configure>", fit_columns, add="+")
         tree.tag_configure("oddrow", background=TH["card"])
         tree.tag_configure("evenrow", background=TH["table_zebra"])
-        tree.tag_configure("due", foreground=TH["danger"])
-        tree.tag_configure("open", foreground=TH["warning"])
-        tree.tag_configure("today", foreground=TH["warning"])
+        tree.tag_configure("due", foreground=TH["text"], background=blend_color(TH["danger"], TH["card"], 0.10))
+        tree.tag_configure("open", foreground=TH["text"], background=blend_color(TH["warning"], TH["card"], 0.10))
+        tree.tag_configure("today", foreground=TH["text"], background=blend_color(TH["warning"], TH["card"], 0.06))
         self.enable_tree_sorting(tree)
         self.table_shell(tree_wrap, tree)
         selected_rows = {}
@@ -2035,18 +2241,18 @@ class RPMSApp:
             card.grid(row=0, column=column, sticky="nsew", padx=4)
             strip = tk.Frame(card, bg=item["color"], height=3)
             strip.pack(fill="x")
-            inner = tk.Frame(card, bg=TH["card"], padx=14, pady=10)
+            inner = tk.Frame(card, bg=TH["card"], padx=14, pady=3)
             inner.pack(fill="both", expand=True)
             lbl = tk.Label(inner, text=f"{item['label']}  ·  {symbol}", bg=TH["card"], fg=TH["muted"],
-                           font=(family, get_font_size(10)))
+                           font=(family, get_font_size(8)))
             lbl.pack(anchor=anc)
             val = tk.Label(inner, text=f"{D(item['value']):,.2f}", bg=TH["card"], fg=TH["text"],
-                           font=(family, get_font_size(22), "bold"))
-            val.pack(anchor=anc, pady=(2, 0))
+                           font=(family, get_font_size(16), "bold"))
+            val.pack(anchor=anc)
             sub_lbl = tk.Label(inner, text=item.get("sub", ""), bg=TH["card"], fg=TH["muted"],
-                               font=(family, get_font_size(9)), anchor=anc,
+                               font=(family, get_font_size(8)), anchor=anc,
                                justify=("right" if arabic else "left"))
-            sub_lbl.pack(anchor=anc, pady=(2, 0))
+            sub_lbl.pack(anchor=anc)
             if item.get("on_click"):
                 handler = item["on_click"]
                 for widget in (card, strip, inner, lbl, val, sub_lbl):
@@ -3379,7 +3585,18 @@ class RPMSApp:
                         extra_tree=[(f"📄 {t('owner_statement')}", statement, None),
                                     (f"➕ {t('record_payout')}", payout, None),
                                     (f"🕘 {t('payout_history')}", history, None)],
-                        kpis=kpis)
+                        kpis=kpis,
+                        details={
+                            "title": t("owner_details"),
+                            "fields": lambda v: [
+                                (t("name"), v[1]), (t("phone"), v[2]), (t("email"), v[3]),
+                                (t("commission_pct"), v[4]), (t("owner_properties"), v[5]),
+                                (t("owner_pending"), v[6]), (t("notes"), v[7]),
+                            ],
+                            "buttons": [(f"📄 {t('owner_statement')}", statement),
+                                        (f"➕ {t('record_payout')}", payout),
+                                        (f"🕘 {t('payout_history')}", history)],
+                        })
 
     def owner_statement_dialog(self, owner_id, period=None, after=None):
         owner = q1("SELECT * FROM owners WHERE id=?", (owner_id,))
@@ -4419,7 +4636,28 @@ class RPMSApp:
             (t('kpi_contracts_expense'), f"{expense_cnt:,}", TH["warning"]),
             (t('kpi_contracts_value'), fmt_money(value_sum), TH["navy"]),
         ]
-        self.make_table(f"📄 {t('contracts')}", [("id", t('id'), 50), ("no", t('contract'), 100), ("vat", t('vat'), 110), ("total", t('total_after_vat'), 160), ("status", t('status'), 90), ("party", t('party'), 210), ("unit", t('unit'), 155), ("period", t('period'), 180), ("type", t('type'), 85)], [crow(r) for r in rows], add, edit, delete, extra_tree=[(f"🔄 {t('renew_contract')}", renew, TH["accent"]), (f"⇄ {t('renew_many')}", renew_many, TH["navy"])], kpis=kpis)
+        def quick_payment(tree):
+            s = tree.selection()
+            if not s: return
+            cid = int(tree.item(s[0])["values"][0])
+            contracts_list = q("""SELECT c.id, c.contract_no, c.contract_type, COALESCE(t.name, c.landlord_name, '—') AS party
+                                  FROM contracts c LEFT JOIN tenants t ON c.tenant_id=t.id ORDER BY c.id DESC""")
+            def save_payment(d):
+                save_payment_record(d, self.user["id"], None)
+                self.contracts()
+            self.open_form(t('record_payment'), self.payment_fields(contracts_list),
+                           {"contract_id": cid, "method": "نقدي", "pay_date": today_s()}, save_payment)
+        self.make_table(f"📄 {t('contracts')}", [("id", t('id'), 50), ("no", t('contract'), 100), ("vat", t('vat'), 110), ("total", t('total_after_vat'), 160), ("status", t('status'), 90), ("party", t('party'), 210), ("unit", t('unit'), 155), ("period", t('period'), 180), ("type", t('type'), 85)], [crow(r) for r in rows], add, edit, delete, extra_tree=[(f"🔄 {t('renew_contract')}", renew, TH["accent"]), (f"⇄ {t('renew_many')}", renew_many, TH["navy"])], kpis=kpis,
+                        details={
+                            "title": t("contract_details"),
+                            "fields": lambda v: [
+                                (t("contract"), v[1]), (t("party"), v[5]), (t("unit"), v[6]),
+                                (t("period"), v[7]), (t("type"), v[8]), (t("status"), v[4]),
+                                (t("vat"), v[2]), (t("total_after_vat"), v[3]),
+                            ],
+                            "buttons": [(f"🔄 {t('renew_contract')}", renew),
+                                        (f"💰 {t('record_payment')}", quick_payment)],
+                        })
 
     def payment_fields(self, contracts):
         def contract_label(c):

@@ -1007,6 +1007,7 @@ TRANSLATIONS["ar"].update({
     "close": "إغلاق", "number_invalid": "أدخل رقمًا صحيحًا",
     "more_rows": "+{n} أخرى",
     "select_row_hint": "اختر صفًا من الجدول لعرض التفاصيل",
+    "contract_details": "تفاصيل العقد", "owner_details": "تفاصيل المالك",
 })
 TRANSLATIONS["en"].update({
     "group_main": "Main", "group_properties": "Properties", "group_finance": "Finance", "group_system": "System",
@@ -1029,6 +1030,7 @@ TRANSLATIONS["en"].update({
     "close": "Close", "number_invalid": "Enter a valid number",
     "more_rows": "+{n} more",
     "select_row_hint": "Select a row in the table to see details",
+    "contract_details": "Contract details", "owner_details": "Owner details",
 })
 
 def t(key): return TRANSLATIONS.get(CURRENT_LANG, TRANSLATIONS["ar"]).get(key, key)
