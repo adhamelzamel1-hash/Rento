@@ -18,17 +18,22 @@ An Arabic/English property-management app for Windows and Android sharing one ac
   <tr>
     <td align="center"><img src="docs/screenshots/01-login.png" width="220" alt="تسجيل الدخول Login"><br>تسجيل الدخول · Login</td>
     <td align="center"><img src="docs/screenshots/02-dashboard.png" width="220" alt="لوحة التحكم Dashboard"><br>لوحة التحكم · Dashboard</td>
-    <td align="center"><img src="docs/screenshots/03-tenant-account.png" width="220" alt="حساب المستأجر Tenant account"><br>حساب المستأجر · Tenant account</td>
+    <td align="center"><img src="docs/screenshots/02c-dashboard-dark.png" width="220" alt="لوحة التحكم بالوضع الليلي Dashboard dark"><br>الوضع الليلي · Dark mode</td>
   </tr>
   <tr>
+    <td align="center"><img src="docs/screenshots/02b-more.png" width="220" alt="قائمة المزيد More"><br>قائمة «المزيد» · More</td>
+    <td align="center"><img src="docs/screenshots/03-tenant-account.png" width="220" alt="حساب المستأجر Tenant account"><br>حساب المستأجر · Tenant account</td>
     <td align="center"><img src="docs/screenshots/04-properties.png" width="220" alt="العقارات Properties"><br>العقارات والوحدات · Properties</td>
+  </tr>
+  <tr>
     <td align="center"><img src="docs/screenshots/04-tenants.png" width="220" alt="المستأجرون Tenants"><br>المستأجرون · Tenants</td>
     <td align="center"><img src="docs/screenshots/05-contracts.png" width="220" alt="العقود Contracts"><br>العقود · Contracts</td>
+    <td align="center"><img src="docs/screenshots/06-contracts-bulk.png" width="220" alt="تجديد عدة عقود Bulk renew"><br>تجديد عدة عقود · Bulk renew</td>
   </tr>
   <tr>
-    <td align="center"><img src="docs/screenshots/06-contracts-bulk.png" width="220" alt="تجديد عدة عقود Bulk renew"><br>تجديد عدة عقود · Bulk renew</td>
     <td align="center"><img src="docs/screenshots/06b-contract-detail.png" width="220" alt="تفاصيل العقد Contract detail"><br>تفاصيل العقد والجدول · Contract detail</td>
     <td align="center"><img src="docs/screenshots/04-payments.png" width="220" alt="المدفوعات Payments"><br>المدفوعات · Payments</td>
+    <td align="center"><img src="docs/screenshots/04-owners.png" width="220" alt="الملاك Owners"><br>الملاك · Owners</td>
   </tr>
   <tr>
     <td align="center"><img src="docs/screenshots/07-reports.png" width="220" alt="التقارير Reports"><br>التقارير · Reports</td>
@@ -37,11 +42,15 @@ An Arabic/English property-management app for Windows and Android sharing one ac
   </tr>
 </table>
 
+> لقطات من نسخة أندرويد 4.1.4 (خط IBM Plex Sans Arabic، لوحة تحكم أهدأ وألوان دلالية مضبوطة، شريط تنقل 5 أزرار + «المزيد»، وضع ليلي).
+>
+> Screenshots of Android 4.1.4 (IBM Plex Sans Arabic font, calmer dashboard with tuned semantic colours, 5-tab bottom nav plus More, dark mode).
+
 ### نسخة سطح المكتب · Desktop (Windows)
 
-> لقطات من نسخة 4.2.2 بالتصميم الجديد (شريط جانبي + وضع ليلي + تفاصيل الصف المحدد).
+> لقطات من نسخة 4.2.3 بالتصميم الجديد (شريط جانبي + وضع ليلي + تفاصيل الصف المحدد + خط IBM Plex Sans Arabic).
 >
-> Screenshots of 4.2.2 with the new design (sidebar navigation, dark mode and selected-row details).
+> Screenshots of 4.2.3 with the new design (sidebar navigation, dark mode, selected-row details and the IBM Plex Sans Arabic font).
 
 <table>
   <tr>
@@ -76,6 +85,7 @@ An Arabic/English property-management app for Windows and Android sharing one ac
 - **الملاك والصرفيات**: اربط كل عقار بمالك ونسبة عمولة، وكشف شهري بالمحصل فعليًا ناقص العمولة وخصومات يدوية، مع تسجيل الصرفية (نقدي/تحويل/شيك) وكشف PDF للمالك.
 - على أندرويد: دخول بكلمة المرور فقط، فتح بالبصمة، ملء الشاشة، مشاركة التقارير عبر واتساب، أزرار اتصال وواتساب من كارت المستأجر، تحديث التطبيق من داخل الإعدادات، وعند الخروج يسألك: **مزامنة وخروج أم خروج بدون مزامنة**.
 - **تحديث من داخل التطبيق على المنصتين**: ويندوز وأندرويد يتحققان من أحدث إصدار على GitHub وينزّلانه ويثبّتانه بزر واحد من شاشة الإعدادات.
+- **الجديد في 4.2.3 (ويندوز) و4.1.4 (أندرويد)**: خط **IBM Plex Sans Arabic** مضمّن داخل التطبيقين فلا يعتمد على خط الجهاز. أندرويد: لوحة تحكم أهدأ — بطاقات مؤشرات أقصر (العملة مرة واحدة في العنوان، رقم كبير بأرقام متساوية العرض، سطر فرعي واحد، وخط ملوّن رفيع أعلى البطاقة)، الأحمر القوي للمتأخر فقط (رقم «أقساط متأخرة»)، «الإيجارات المحصّلة» بالأخضر، «مستحقة خلال ٧ أيام» برقم محايد وشريط كهرماني، تنبيه العقود المنتهية بخلفية كهرمانية فاتحة ونص كهرماني داكن، وشارات المتأخر بخلفيات ناعمة. شريط التنقل السفلي 5 أزرار (لوحة التحكم، العقود، المدفوعات، الملاك، المزيد) وقائمة «المزيد» تضم العقارات والمستأجرين والصيانة والتقارير وتُخفي الصفحات التي لا يسمح بها دور المستخدم، مع بقاء السحب بين الصفحات. شاشة المتابعة: حقل بحث وزر «تصفية» في صف واحد وقائمة العقارات تظهر عند الطلب، وسطر «العقار/الوحدة» يبقى في سطر واحد. صور محدثة تشمل المالك والوضع الليلي
 - **الجديد في 4.2.2 (ويندوز)**: صقل التصميم — الشريط الجانبي أصبح قابلًا للتمرير على الشاشات القصيرة فلا تنقطع عناصره، وشريط «تفاصيل العقد / تفاصيل المالك» أسفل جدولي العقود والملاك يعرض بيانات الصف المحدد مع أزرار التجديد وتسجيل الدفعة وكشف المالك والصرفية، وبطاقات مؤشرات لوحة التحكم أقصر وأكثر إحكامًا، وجدول «مطلوب متابعتها» أصبح بعرض البطاقة كاملًا دون قصّ للأسماء (أعمدة تتكيف مع عرض النافذة وتخفي عمود القسط عند الضيق) بخلفيات ملوّنة خفيفة بدل النص الأحمر، مع لقطات جديدة للمدفوعات والتقارير والإعدادات
 - **الجديد في 4.2.1 (ويندوز) و4.1.3 (أندرويد)**: الهوية البصرية الرسمية الجديدة لـ RENTO — الشعار الرسمي في شاشة الدخول والشريط الجانبي على ويندوز، وأيقونة التطبيق الجديدة للنافذة وشريط المهام والملف التنفيذي، وأيقونات مشغّل تكيّفية ودائرية وأيقونة سمات وشاشة بداية كحلية على أندرويد مع الشعار في شاشة الدخول والترويسة والإعدادات
 - **الجديد في 4.2.0 (ويندوز)**: تصميم جديد بالكامل — شريط جانبي أيمن (يسار في الإنجليزية) بلون كحلي مع مجموعات وصلاحيات حسب الدور، وشريط علوي نحيف يعرض عنوان الصفحة مرة واحدة والتاريخ واليوم الهجري ومؤشر المزامنة والوضع الليلي وملء الشاشة والمستخدم؛ لوحة تحكم بأربع بطاقات مؤشرات (المحصّل، المتأخر، المستحق خلال ٧ أيام، الصافي) وعمودين «مطلوب متابعتها» (حتى ٨ صفوف) و«عقود تنتهي قريبًا» مع بطاقات الإيرادات والمصروفات والإشغال؛ جداول موحّدة برؤوس كحلية وصفوف مخططة وتحديد كحلي فاتح ونقاط حالة ملوّنة (● نشط/متأخر/مستحق اليوم) وخيارات بحث وفلاتر وعدّاد التحديد وحالات فراغ واضحة؛ نماذج بعمودين مع أخطاء تحقق حمراء أسفل الحقول؛ وضع ليلي كامل يُحفظ في الإعدادات؛ صفحة **الملاك والصرفيات** (بيانات المالك، كشف شهري، تسجيل صرفية، سجل الصرفيات، تصدير PDF) للمدير والمحاسب والمسؤول
@@ -110,6 +120,7 @@ An Arabic/English property-management app for Windows and Android sharing one ac
 
 | الإصدار | المنصة | أبرز التغييرات |
 | --- | --- | --- |
+| 4.2.3 / 4.1.4 | ويندوز وأندرويد | خط IBM Plex Sans Arabic مضمّن داخل التطبيقين؛ أندرويد: لوحة تحكم أهدأ (بطاقات مؤشرات أقصر بعملة واحدة وأرقام متساوية العرض وخط ملوّن رفيع، أحمر للمتأخر فقط وأخضر للمحصّل ورقم محايد للمستحق، تنبيه عقود بخلفية كهرمانية فاتحة، شارات بخلفيات ناعمة)، شريط تنقل 5 أزرار (لوحة التحكم، العقود، المدفوعات، الملاك، المزيد) وقائمة «المزيد» تراعي صلاحيات الدور، بحث + زر «تصفية» في صف واحد، صور جديدة تشمل المالك والوضع الليلي |
 | 4.2.2 | ويندوز | صقل التصميم: شريط جانبي قابل للتمرير على الشاشات القصيرة، شريط تفاصيل للصف المحدد في العقود والملاك مع اختصارات التجديد وتسجيل الدفعة، بطاقات مؤشرات أكثر إحكامًا، وجدول متابعة يتكيف مع عرض النافذة دون قصّ الأسماء، ولقطات جديدة للمدفوعات والتقارير والإعدادات |
 | 4.2.1 / 4.1.3 | ويندوز وأندرويد | الهوية البصرية الرسمية الجديدة لـ RENTO: الشعار الرسمي في شاشة الدخول والشريط الجانبي، أيقونة التطبيق الجديدة على ويندوز (النافذة وشريط المهام والملف التنفيذي)، وأيقونات مشغّل تكيّفية ودائرية وأيقونة سمات وشاشة بداية كحلية على أندرويد مع الشعار في شاشة الدخول والترويسة والإعدادات |
 | 4.2.0 | ويندوز | إعادة تصميم الواجهة: شريط جانبي أيمن قابل للتصفية حسب الصلاحية، شريط علوي نحيف بعنوان واحد ومؤشر مزامنة ومفتاح الوضع الليلي، لوحة تحكم بأربع بطاقات وعمودين للمتابعة والعقود المنتهية، جداول وتولبار ونماذج ومواضع فراغ موحّدة بنظام ألوان كحلي/ذهبي ونقاط حالة دلالية، ووضع ليلي يُحفظ تلقائيًا، وصفحة الملاك والصرفيات مع كشف شهري وتصدير PDF |
@@ -192,6 +203,7 @@ gradle assembleDebug
 - **Owners & payouts**: link each property to an owner with a commission %, monthly statement of actual collections minus commission and manual deductions, payout recording (cash/transfer/cheque) and an owner statement PDF.
 - On Android: password-only login, fingerprint unlock, full screen, share reports to WhatsApp, call and WhatsApp buttons on the tenant card, in-app update from Settings, and on exit the app asks: **sync and leave, or leave without syncing**.
 - **In-app updates on both platforms**: Windows and Android check GitHub for the latest release and download and install it with one button in Settings.
+- **New in 4.2.3 (Windows) and 4.1.4 (Android)**: the **IBM Plex Sans Arabic** font is now bundled inside both apps instead of relying on the device font. On Android: a calmer dashboard — shorter KPI cards (currency once in the label, big tabular number, one-line subtext, thin colour strip on top), strong red only for overdue (the overdue KPI number), collected in green, due-soon with a neutral number and amber strip, the contract-expiry alert with an amber-soft background and dark-amber text, and soft-background overdue badges. The bottom nav is now 5 tabs (Dashboard, Contracts, Payments, Owners, More); **More** holds Properties, Tenants, Maintenance and Reports and hides pages the user's role cannot access, while swipe navigation still works. The follow-up section uses one row with a search field and a Filter button that reveals property chips on demand, and the property/unit line stays on one line. Refreshed screenshots include Owners and dark mode.
 - **New in 4.2.2 (Windows)**: design polish — the sidebar now scrolls on shorter screens so no nav item is cut off; a details strip under the Contracts and Owners tables shows the selected row's key fields plus renew, record-payment, statement and payout shortcuts; dashboard KPI cards are shorter and tighter; the follow-up table fits the card width with no clipped names (columns adapt to window width and hide the installment column when narrow) and uses light tinted row backgrounds instead of red text; new Payments, Reports and Settings screenshots.
 - **New in 4.2.1 (Windows) and 4.1.3 (Android)**: the official new RENTO brand identity — the supplied logo on the login screen and sidebar on Windows, the new application icon for the window, taskbar and executable, adaptive, round and themed launcher icons plus a navy splash screen on Android, and the logo in the login screen, header and settings.
 - **New in 4.2.0 (Windows)**: full visual redesign — a navy right-hand sidebar (left in English) with role-aware groups, a thin top bar with a single page title, date (Gregorian + Hijri), sync pill, dark-mode toggle, fullscreen toggle and user menu; a dashboard with four KPI cards (collected, overdue, due within 7 days, net) and two columns for "needs follow-up" (max 8 rows) and "expiring soon" plus revenue/expenses and occupancy cards; unified tables with navy headers, zebra rows, navy-tint selection, coloured status dots (● active/overdue/due today), search box, toggle filter chips, selection counter and clear empty states; two-column forms with red inline validation errors; a persisted dark mode; and the **Owners & payouts** page (owner CRUD, monthly statement, record payout, payout history, PDF export) for admin, manager and accountant
@@ -226,6 +238,7 @@ Sync is optional. These steps are done once per project:
 
 | Version | Platform | Highlights |
 | --- | --- | --- |
+| 4.2.3 / 4.1.4 | Windows & Android | Bundled IBM Plex Sans Arabic font in both apps; Android: calmer dashboard (shorter KPI cards with a single currency label, tabular numbers and a thin colour strip, red for overdue only, green for collected, neutral due-soon, amber-soft expiry alert, soft badges), 5-tab bottom nav (Dashboard, Contracts, Payments, Owners, More) with a role-aware More sheet, single-row search + Filter button, refreshed screenshots including Owners and dark mode |
 | 4.2.2 | Windows | Design polish: scrollable sidebar on short screens, selected-row details strip on Contracts and Owners with renew/record-payment shortcuts, more compact KPI cards, follow-up table that adapts to window width without clipping names, and new Payments, Reports and Settings screenshots |
 | 4.2.1 / 4.1.3 | Windows & Android | Official new RENTO brand identity: the supplied logo on the login screen and sidebar, the new application icon on Windows (window, taskbar and executable), adaptive, round and themed launcher icons plus a navy splash screen on Android, and the logo in the login screen, header and settings |
 | 4.2.0 | Windows | UI redesign: role-aware right-hand sidebar, thin top bar with a single page title, sync pill and dark-mode toggle, dashboard with four KPI cards plus follow-up and expiring-contract columns, unified tables/toolbars/forms/empty states on a navy + gold palette with semantic status dots, persisted dark mode, and the Owners & payouts page with monthly statement and PDF export |

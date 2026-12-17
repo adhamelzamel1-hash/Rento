@@ -67,7 +67,10 @@ def _session_drop(token):
 EXPORT_ROOT = os.path.join(HERE, "exports")
 WEB_ROOT = os.path.join(HERE, "web")
 STATIC_FILES = {"", "index.html", "app.js", "style.css", "manifest.json", "icon.svg",
-                "branding/rento-logo-transparent.png", "branding/rento-icon.png"}
+                "branding/rento-logo-transparent.png", "branding/rento-icon.png",
+                "fonts/IBMPlexSansArabic-Regular.ttf", "fonts/IBMPlexSansArabic-Medium.ttf",
+                "fonts/IBMPlexSansArabic-SemiBold.ttf", "fonts/IBMPlexSansArabic-Bold.ttf",
+                "fonts/OFL.txt"}
 
 
 class ApiError(svc.ApiError):
@@ -663,6 +666,8 @@ class Handler(BaseHTTPRequestHandler):
             self._error(404, "Not found")
             return
         ctype = mimetypes.guess_type(full)[0] or "application/octet-stream"
+        if name.endswith(".ttf"):
+            ctype = "font/ttf"
         if ctype.startswith("text/") or ctype in ("application/javascript", "application/json"):
             ctype += "; charset=utf-8"
         with open(full, "rb") as f:

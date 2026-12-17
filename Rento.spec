@@ -7,7 +7,7 @@ a = Analysis(
     ['rento.py'],
     pathex=[],
     binaries=[],
-    datas=[('assets/branding', 'assets/branding')],
+    datas=[('assets/branding', 'assets/branding'), ('assets/fonts', 'assets/fonts')],
     hiddenimports=[],
     hookspath=[],
     hooksconfig={},

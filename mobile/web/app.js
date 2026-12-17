@@ -18,7 +18,7 @@ const T = {
       cancel: "إلغاء", edit: "تعديل", delete: "حذف", close: "إغلاق", ok: "حسناً",
       need_property: "أضف عقاراً أولاً", need_unit: "أضف وحدة أولاً", need_contract: "أضف عقداً أولاً",
       voided_status: "ملغاة", active_status: "سارية", void: "إلغاء الدفعة",
-      confirm: "تأكيد", syncNow: "مزامنة الآن", settings: "الإعدادات", logout: "خروج",
+      confirm: "تأكيد", syncNow: "مزامنة الآن", settings: "الإعدادات", logout: "خروج", more: "المزيد", filter: "تصفية",
       appLanguage: "اللغة", theme: "المظهر", vat: "نسبة الضريبة", expiry: "نافذة العقود المنتهية (يوم)",
       activeYear: "السنة المالية النشطة", account: "الحساب", cloud: "المزامنة السحابية",
       cloudUrl: "رابط المشروع", cloudKey: "المفتاح العام", cloudEmail: "البريد", cloudPassword: "كلمة المرور",
@@ -64,7 +64,7 @@ const T = {
       cancel: "Cancel", edit: "Edit", delete: "Delete", close: "Close", ok: "OK",
       need_property: "Add a property first", need_unit: "Add a unit first", need_contract: "Add a contract first",
       voided_status: "Void", active_status: "Active", void: "Void payment",
-      confirm: "Confirm", syncNow: "Sync now", settings: "Settings", logout: "Log out",
+      confirm: "Confirm", syncNow: "Sync now", settings: "Settings", logout: "Log out", more: "More", filter: "Filter",
       appLanguage: "Language", theme: "Theme", vat: "VAT rate", expiry: "Expiring window (days)",
       activeYear: "Active fiscal year", account: "Account", cloud: "Cloud sync",
       cloudUrl: "Project URL", cloudKey: "Publishable key", cloudEmail: "Email", cloudPassword: "Password",
@@ -129,24 +129,54 @@ const ICONS = {
   settings: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.5-2-3.4-2.3 1a7 7 0 0 0-2-1.2L14.2 3h-4.4l-.4 2.5a7 7 0 0 0-2 1.2l-2.3-1-2 3.4 2 1.5A7 7 0 0 0 5 12c0 .4 0 .8.1 1.2l-2 1.5 2 3.4 2.3-1a7 7 0 0 0 2 1.2l.4 2.5h4.4l.4-2.5a7 7 0 0 0 2-1.2l2.3 1 2-3.4-2-1.5c.1-.4.1-.8.1-1.2Z"/></svg>',
   logout: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 4h5v16h-5"/><path d="M3 12h11"/><path d="m10.5 8.5 3.5 3.5-3.5 3.5"/></svg>',
   plus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 5v14M5 12h14"/></svg>',
+  more: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.6"/></svg>',
+  filter: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 5h16l-6 7.5V19l-4 1.8v-8.3z"/></svg>',
 };
 
 const PAGES = [
   { id: "dashboard", icon: ICONS.dashboard },
-  { id: "properties", icon: ICONS.properties },
-  { id: "tenants", icon: ICONS.tenants },
   { id: "contracts", icon: ICONS.contracts },
   { id: "payments", icon: ICONS.payments },
-  { id: "tickets", icon: ICONS.tickets },
   { id: "owners", icon: ICONS.owners },
+];
+const MORE_PAGES = [
+  { id: "properties", icon: ICONS.properties },
+  { id: "tenants", icon: ICONS.tenants },
+  { id: "tickets", icon: ICONS.tickets },
   { id: "reports", icon: ICONS.reports },
 ];
+
+/* Mirrors core.ROLE_PAGES for the pages the mobile UI exposes (server enforces too). */
+const ROLE_PAGES = {
+  admin: ["dashboard", "contracts", "payments", "owners", "properties", "tenants", "tickets", "reports", "settings"],
+  manager: ["dashboard", "contracts", "payments", "owners", "properties", "tenants", "tickets", "reports", "settings"],
+  accountant: ["dashboard", "contracts", "payments", "owners", "reports", "settings"],
+  leasing: ["dashboard", "contracts", "properties", "tenants", "tickets", "settings"],
+  maintenance: ["dashboard", "tickets", "settings"],
+};
+
+function allowedPages() {
+  const role = (S.user && S.user.role) || "admin";
+  return ROLE_PAGES[role] || ["dashboard"];
+}
+
+function visiblePages() {
+  const allowed = allowedPages();
+  return {
+    primary: PAGES.filter((p) => allowed.includes(p.id)),
+    more: MORE_PAGES.filter((p) => allowed.includes(p.id)),
+  };
+}
 
 /* ------------------------------------------------------------------ utils */
 
 function money(n) {
   const v = Number(n || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   return `${v} ${S.boot ? S.boot.currency : ""}`.trim();
+}
+
+function moneyNum(n) {
+  return Number(n || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
 function fmtDate(iso) { return iso ? String(iso).slice(0, 10) : "—"; }
@@ -316,9 +346,12 @@ function applyTheme() {
     "--bg": "bg", "--panel": "panel", "--card": "card", "--card-border": "card_border",
     "--input": "input", "--input-border": "input_border", "--text": "text", "--text2": "text2",
     "--muted": "muted", "--accent": "accent", "--accent-soft": "accent_soft", "--cyan": "cyan",
-    "--btn2": "btn2",
+    "--btn2": "btn2", "--green": "success", "--amber": "warning", "--red": "danger",
   };
-  for (const [css, key] of Object.entries(map)) if (p[key]) root.setProperty(css, p[key]);
+  for (const [css, key] of Object.entries(map)) {
+    if (p[key]) root.setProperty(css, p[key]);
+    else root.removeProperty(css);
+  }
   try {
     root.setProperty("--navy", p.navy || "#0F1E3D");
     root.setProperty("--navy-soft", p.navy_soft || "#1B2F5B");
@@ -463,15 +496,33 @@ function formSheet({ title, sub, kind, initial = {}, locked = [], preview, onSav
 
 /* ------------------------------------------------------------------ routing */
 
+function openMoreSheet() {
+  const el = sheet(`
+    <h3>${esc(L("more"))}</h3>
+    <div class="more-grid">
+      ${visiblePages().more.map((p) => `<button type="button" class="more-item" data-page="${p.id}">${p.icon}<span>${esc(L(p.id))}</span></button>`).join("")}
+    </div>`);
+  el.querySelectorAll("[data-page]").forEach((b) => {
+    b.onclick = () => { closeSheet(); location.hash = `#/${b.dataset.page}`; };
+  });
+}
+
 function nav() {
   const el = $("#bottomnav");
-  el.innerHTML = PAGES.map((p) => `
+  const vis = visiblePages();
+  const moreActive = vis.more.some((p) => p.id === S.page);
+  el.innerHTML = vis.primary.map((p) => `
     <button class="nav-item ${p.id === S.page ? "active" : ""}" data-page="${p.id}">
       ${p.icon}<span>${esc(L(p.id))}</span>
-    </button>`).join("") + `<span class="nav-pill"></span>`;
-  el.querySelectorAll(".nav-item").forEach((b) => {
+    </button>`).join("") + (vis.more.length ? `
+    <button class="nav-item ${moreActive ? "active" : ""}" data-more="1" aria-haspopup="dialog">
+      ${ICONS.more}<span>${esc(L("more"))}</span>
+    </button>` : "") + `<span class="nav-pill"></span>`;
+  el.querySelectorAll(".nav-item[data-page]").forEach((b) => {
     b.onclick = () => { if (swipeSession) return; location.hash = `#/${b.dataset.page}`; };
   });
+  const moreBtn = el.querySelector("[data-more]");
+  if (moreBtn) moreBtn.onclick = () => { if (!swipeSession) openMoreSheet(); };
   moveNavPill(false);
 }
 
@@ -496,9 +547,11 @@ function currentRoute() {
 
 async function go(page) {
   let route = page || "dashboard";
+  const allowed = allowedPages();
   if (/^tenant\/\d+$/.test(route)) {
-    S.page = "tenants";
-  } else if (!RENDER[route]) {
+    if (!allowed.includes("tenants")) route = "dashboard";
+    S.page = route === "dashboard" ? "dashboard" : "tenants";
+  } else if (!RENDER[route] || !allowed.includes(route)) {
     route = "dashboard";
     S.page = "dashboard";
   } else {
@@ -524,7 +577,10 @@ window.addEventListener("hashchange", () => {
 
 /* ------------------------------------------------------------------ swipe navigation */
 
-const SWIPE_IDS = PAGES.map((p) => p.id);
+function swipeIds() {
+  const vis = visiblePages();
+  return [...vis.primary, ...vis.more].map((p) => p.id);
+}
 const SWIPE_EASE = "cubic-bezier(.22,.8,.22,1)";
 let swipeSession = null;
 
@@ -559,9 +615,11 @@ function swipeStart(e) {
   if (!swipeAllowed(origin)) return;
   const view = $("#view");
   if (!view || !view.contains(origin)) return;
-  const index = SWIPE_IDS.indexOf(currentRoute());
+  const ids = swipeIds();
+  const index = ids.indexOf(currentRoute());
   if (index < 0) return;
   swipeSession = {
+    ids,
     touchId: t.identifier, x0: t.clientX, y0: t.clientY, dx: 0,
     locked: false, done: false, side: 0, dir: 0, target: "",
     index, view, old: null, incoming: null, prepare: null, ready: false, failed: null,
@@ -631,8 +689,8 @@ function swipeMove(e) {
     const rtl = document.documentElement.dir === "rtl";
     s.dir = rtl ? -s.side : s.side;
     const targetIndex = s.index + s.dir;
-    if (targetIndex >= 0 && targetIndex < SWIPE_IDS.length) {
-      s.target = SWIPE_IDS[targetIndex];
+    if (targetIndex >= 0 && targetIndex < s.ids.length) {
+      s.target = s.ids[targetIndex];
       swipePrepare(s, s.target);
     }
     document.body.classList.add("swiping");
@@ -762,38 +820,39 @@ async function renderDashboard() {
   const exp = d.expiring.map((c) => `
     <div class="card tap" data-contract="${c.id}" tabindex="0" role="button">
       <div class="rowline"><span class="t">${esc(c.contract_no)}</span>
-        <span class="badge ${c.days_left <= 7 ? "red" : "amber"}">${c.days_left} ${esc(L("day"))}</span></div>
+        <span class="badge ${c.days_left <= 7 ? "soft-red" : "soft-amber"}">${c.days_left} ${esc(L("day"))}</span></div>
       <div class="rowline" style="margin-top:4px"><span class="s">${esc(c.party)} · ${esc(c.unit)}</span>
         <span class="s">${esc(fmtDate(c.end_date))}</span></div>
     </div>`).join("");
   const view = $("#view");
+  const cur = esc((S.boot && S.boot.currency) || "");
   const expAlert = d.expiring.length ? `
-    <button type="button" class="card tap" id="exp-alert" style="width:100%;text-align:start;border:1px solid var(--red);margin-bottom:10px">
+    <button type="button" class="card tap exp-alert" id="exp-alert">
       <div class="rowline">
-        <span class="t" style="color:var(--red)">⚠ ${esc(String(L("expiring_alert")).replace("%s", d.expiry_days).replace("%s", d.expiring.length))}</span>
-        <span class="badge ${d.expiring.some((c) => c.days_left <= 7) ? "red" : "amber"}">${esc(L("expiring_contracts"))}</span>
+        <span class="t"><span class="ico">⚠</span> ${esc(String(L("expiring_alert")).replace("%s", d.expiry_days).replace("%s", d.expiring.length))}</span>
+        <span class="badge soft-amber">${esc(L("expiring_contracts"))}</span>
       </div>
     </button>` : "";
   view.innerHTML = `
     <div class="chips" style="margin:0 0 12px">${years.join("")}</div>
     ${expAlert}
     <div class="kpis">
-      <button type="button" class="kpi tap flag" data-drill="collected" aria-label="${esc(L("rent_collected"))}">
-        <div class="k">${esc(L("rent_collected"))}</div><div class="v green">${money(d.metrics.cash_in)}</div>
-        <div class="sub">${esc(d.year ? String(d.year) : L("all_years"))} · ${esc(L("view_all"))}</div>
+      <button type="button" class="kpi tap tone-green" data-drill="collected" aria-label="${esc(L("rent_collected"))}">
+        <div class="k">${esc(L("rent_collected"))} · ${cur}</div><div class="v green">${moneyNum(d.metrics.cash_in)}</div>
+        <div class="sub">${d.counts.payments || 0} ${esc(L("payments"))}</div>
       </button>
-      <button type="button" class="kpi tap" data-drill="overdue" aria-label="${esc(L("overdue_installments"))}">
-        <div class="k">${esc(L("overdue_installments"))}</div><div class="v red">${money(d.metrics.overdue)}</div>
+      <button type="button" class="kpi tap tone-red" data-drill="overdue" aria-label="${esc(L("overdue_installments"))}">
+        <div class="k">${esc(L("overdue_installments"))} · ${cur}</div><div class="v red">${moneyNum(d.metrics.overdue)}</div>
         <div class="sub">${ct.overdue_count} ${esc(L("contracts"))}${ct.has_opening ? ` · ${esc(L("opening_balance_included"))}` : ""}</div>
       </button>
-      <button type="button" class="kpi tap" data-drill="upcoming" aria-label="${esc(L("due_within_7"))}">
-        <div class="k">${esc(L("due_within_7"))}</div><div class="v amber">${money(ct.upcoming)}</div>
+      <button type="button" class="kpi tap tone-amber" data-drill="upcoming" aria-label="${esc(L("due_within_7"))}">
+        <div class="k">${esc(L("due_within_7"))} · ${cur}</div><div class="v">${moneyNum(ct.upcoming)}</div>
         <div class="sub">${ct.upcoming_count} ${esc(L("contracts"))} · ${esc(L("upcoming_group"))}</div>
       </button>
-      <div class="kpi"><div class="k">${esc(lblDash("cash_out"))}</div><div class="v blue">${money(d.metrics.cash_out)}</div></div>
+      <div class="kpi tone-blue"><div class="k">${esc(lblDash("cash_out"))} · ${cur}</div><div class="v">${moneyNum(d.metrics.cash_out)}</div></div>
     </div>
-    <div class="kpis" style="grid-template-columns:1fr">
-      <div class="kpi"><div class="k">${esc(L("net_collected"))}</div><div class="v">${money(d.metrics.net)}</div></div>
+    <div class="kpi kpi-row tone-gold">
+      <div class="k">${esc(L("net_collected"))} · ${cur}</div><div class="v">${moneyNum(d.metrics.net)}</div>
     </div>
     <section id="dash-collection"></section>
     <div class="card" style="margin-top:10px">
@@ -844,13 +903,14 @@ function renderDashboardCollection(section, rows, dash, ct) {
   section.innerHTML = `
     <div class="section-title"><h2>${esc(L("needs_followup"))}</h2>
       <span class="sub">${esc(dash.year ? String(dash.year) : L("all_years"))} · ${esc(L("today"))}: ${esc(fmtDate(dash.today || S.boot.today))}</span></div>
-    <div class="toolbar">
+    <div class="toolbar fu-toolbar">
       <input id="fu-search" type="search" placeholder="${esc(L("search_followup"))}" value="${esc(S.cache.dashSearch || "")}">
+      ${props.length ? `<button type="button" class="btn ghost fu-filter ${S.cache.dashProp ? "on" : ""}" id="fu-filter" aria-expanded="${S.cache.dashPropOpen ? "true" : "false"}" aria-label="${esc(L("filter_property"))}">${ICONS.filter}<span>${esc(L("filter"))}</span></button>` : ""}
     </div>
-    ${props.length ? `<label class="lbl" style="margin-top:0">${esc(L("filter_property"))}</label>
-    <select id="fu-prop"><option value="">${esc(L("all_properties"))}</option>
-      ${props.map((p) => `<option value="${p.id}" ${String(p.id) === String(S.cache.dashProp || "") ? "selected" : ""}>${esc(p.name)}</option>`).join("")}
-    </select>` : ""}
+    ${props.length ? `<div class="chips fu-props ${S.cache.dashPropOpen ? "" : "hidden"}" id="fu-props">
+      <button type="button" class="chip ${!S.cache.dashProp ? "active" : ""}" data-prop="" aria-pressed="${!S.cache.dashProp}">${esc(L("all_properties"))}</button>
+      ${props.map((p) => `<button type="button" class="chip ${String(p.id) === String(S.cache.dashProp || "") ? "active" : ""}" data-prop="${p.id}" aria-pressed="${String(p.id) === String(S.cache.dashProp || "")}">${esc(p.name)}</button>`).join("")}
+    </div>` : ""}
     <div id="fu-dynamic"></div>`;
 
   function paint() {
@@ -890,9 +950,9 @@ function renderDashboardCollection(section, rows, dash, ct) {
         return `
         <div class="card followup ${row.overdue ? "" : "upcoming"}" data-row="${index}">
           <div class="rowline"><span class="t">${esc(row.party)}</span>
-            <span class="badge ${row.overdue ? "red" : "gold"}">${money(row.remaining)}</span></div>
+            <span class="badge ${row.overdue ? "soft-red" : "soft-gold"}">${money(row.remaining)}</span></div>
           <div class="meta">
-            <span>${esc(L("property"))}/${esc(L("unit"))}: <b>${esc(row.unit || "—")}</b></span>
+            <span class="wide">${esc(L("property"))}/${esc(L("unit"))}: <b>${esc(row.unit || "—")}</b></span>
             <span>${esc(L("contract"))}: <b>${esc(row.contract_no || "—")}</b></span>
             <span>${esc(L("due_date"))}: <b>${esc(row.kind === "opening" ? "—" : fmtDate(row.due_date))}</b></span>
             ${instTxt ? `<span><b>${esc(instTxt)}</b></span>` : ""}
@@ -949,8 +1009,30 @@ function renderDashboardCollection(section, rows, dash, ct) {
 
   const searchInput = section.querySelector("#fu-search");
   if (searchInput) searchInput.oninput = (e) => { S.cache.dashSearch = e.target.value; paint(); };
-  const propSel = section.querySelector("#fu-prop");
-  if (propSel) propSel.onchange = (e) => { S.cache.dashProp = e.target.value; paint(); };
+  const filterBtn = section.querySelector("#fu-filter");
+  const propsBox = section.querySelector("#fu-props");
+  if (filterBtn && propsBox) {
+    filterBtn.onclick = () => {
+      S.cache.dashPropOpen = !S.cache.dashPropOpen;
+      propsBox.classList.toggle("hidden", !S.cache.dashPropOpen);
+      filterBtn.setAttribute("aria-expanded", S.cache.dashPropOpen ? "true" : "false");
+    };
+    propsBox.querySelectorAll("[data-prop]").forEach((chip) => {
+      chip.onclick = () => {
+        S.cache.dashProp = chip.dataset.prop;
+        S.cache.dashPropOpen = false;
+        propsBox.classList.add("hidden");
+        filterBtn.classList.toggle("on", !!S.cache.dashProp);
+        filterBtn.setAttribute("aria-expanded", "false");
+        propsBox.querySelectorAll("[data-prop]").forEach((c) => {
+          const on = c === chip;
+          c.classList.toggle("active", on);
+          c.setAttribute("aria-pressed", on ? "true" : "false");
+        });
+        paint();
+      };
+    });
+  }
   paint();
 }
 

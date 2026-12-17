@@ -23,7 +23,7 @@ from rento_core import _parse_sort_key
 UI_OK = "#15803D"
 UI_WARN = "#B45309"
 UI_DANGER = "#B91C1C"
-DESKTOP_VERSION = "4.2.2"
+DESKTOP_VERSION = "4.2.3"
 
 FONT_CANDIDATES = ("IBM Plex Sans Arabic", "Segoe UI")
 _FONT_FAMILY = None
@@ -38,6 +38,29 @@ def resource_path(*parts):
 
 def brand_asset_path(*parts):
     return resource_path("assets", "branding", *parts)
+
+
+def register_bundled_fonts():
+    """Load bundled assets/fonts privately so Tk sees IBM Plex Sans Arabic without a system install.
+    Must run before tk.Tk() so Tk's startup font scan picks the family up."""
+    if os.name != "nt":
+        return 0
+    count = 0
+    try:
+        import ctypes
+        font_dir = resource_path("assets", "fonts")
+        if not os.path.isdir(font_dir):
+            return 0
+        for name in sorted(os.listdir(font_dir)):
+            if name.lower().endswith(".ttf"):
+                if ctypes.windll.gdi32.AddFontResourceExW(os.path.join(font_dir, name), 0x10, 0):
+                    count += 1
+    except Exception:
+        pass
+    return count
+
+
+register_bundled_fonts()
 
 
 def load_brand_image(path, master=None):
@@ -2241,16 +2264,16 @@ class RPMSApp:
             card.grid(row=0, column=column, sticky="nsew", padx=4)
             strip = tk.Frame(card, bg=item["color"], height=3)
             strip.pack(fill="x")
-            inner = tk.Frame(card, bg=TH["card"], padx=14, pady=3)
+            inner = tk.Frame(card, bg=TH["card"], padx=14, pady=2)
             inner.pack(fill="both", expand=True)
             lbl = tk.Label(inner, text=f"{item['label']}  ·  {symbol}", bg=TH["card"], fg=TH["muted"],
-                           font=(family, get_font_size(8)))
+                           font=(family, get_font_size(8)), bd=0, pady=0)
             lbl.pack(anchor=anc)
             val = tk.Label(inner, text=f"{D(item['value']):,.2f}", bg=TH["card"], fg=TH["text"],
-                           font=(family, get_font_size(16), "bold"))
+                           font=(family, get_font_size(16), "bold"), bd=0, pady=0)
             val.pack(anchor=anc)
             sub_lbl = tk.Label(inner, text=item.get("sub", ""), bg=TH["card"], fg=TH["muted"],
-                               font=(family, get_font_size(8)), anchor=anc,
+                               font=(family, get_font_size(8)), anchor=anc, bd=0, pady=0,
                                justify=("right" if arabic else "left"))
             sub_lbl.pack(anchor=anc)
             if item.get("on_click"):
