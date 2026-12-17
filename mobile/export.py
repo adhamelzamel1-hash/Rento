@@ -194,6 +194,7 @@ def financial_summary_pdf(outdir, year=None, from_s=None, to_s=None):
         [core.t('net_income_exvat'), _money(totals["rev_net"] - totals["exp_net"])],
         [core.t('vat_payable'), _money(totals["vat_payable"])],
         [core.t('net_collected'), _money(totals["cash_in"] - totals["cash_out"])],
+        [core.t('discounts_total'), _money(totals["discounts"])],
     ]
     path = _out_path(outdir, "financial-summary")
     story = []
@@ -219,19 +220,34 @@ def tenant_statement_pdf(outdir, tenant_id, year=None, from_s=None, to_s=None):
         [core.t('credit'), _money(rep["credit"])],
         [core.t('contracts_total'), _money(rep["total"])],
     ]
+    if rep["discount"] > core.D("0.005"):
+        kpi_rows.insert(2, [core.t('discounts_total'), _money(rep["discount"])])
     from reportlab.platypus import Spacer
     story.append(_table([core.t('metric'), core.t('amount')], kpi_rows, [95, 75]))
     story.append(Spacer(1, 8))
+    show_disc = rep["discount"] > core.D("0.005")
     lines = [[ln.get("contract_no") or "", ln.get("party") or "", ln.get("unit") or "",
-              core.t_status(ln.get("status") or ""), ln.get("total"), ln.get("paid"),
-              ln.get("remaining"), ln.get("overdue")] for ln in rep["lines"]]
+              core.t_status(ln.get("status") or ""), ln.get("total"), ln.get("paid")]
+             + ([ln.get("discount")] if show_disc else [])
+             + [ln.get("remaining"), ln.get("overdue")] for ln in rep["lines"]]
     if lines:
         width = _page_width(True)
-        weights = [2.4, 3.4, 1.4, 1.8, 2.4, 2.4, 2.4, 2.2]
+        weights = [2.4, 3.4, 1.4, 1.8, 2.4, 2.4] + ([2.2] if show_disc else []) + [2.4, 2.2]
         widths = [width * w / sum(weights) for w in weights]
-        story.append(_table([core.t('contract'), core.t('party'), core.t('unit'), core.t('status'),
-                             core.t('due'), core.t('paid'), core.t('remaining'), core.t('overdue')],
-                            lines, widths, money_cols=(4, 5, 6, 7)))
+        heads = [core.t('contract'), core.t('party'), core.t('unit'), core.t('status'),
+                 core.t('due'), core.t('paid')] + ([core.t('discount')] if show_disc else []) + \
+                [core.t('remaining'), core.t('overdue')]
+        mcols = tuple(i for i in range(4, len(heads)))
+        story.append(_table(heads, lines, widths, money_cols=mcols))
+    if rep["discounts"]:
+        story.append(Spacer(1, 8))
+        drorows = [[d["discount_date"] or "", d["contract_no"] or "", d["party"] or "",
+                    d["amount"], d["reason"] or ""] for d in rep["discounts"]]
+        width = _page_width(True)
+        weights = [2.4, 2.6, 4.0, 2.6, 5.0]
+        widths = [width * w / sum(weights) for w in weights]
+        story.append(_table([core.t('discount_date'), core.t('contract'), core.t('party'),
+                             core.t('amount'), core.t('reason')], drorows, widths, money_cols=(3,)))
     path = _out_path(outdir, "tenant-statement")
     doc = _doc(path, landscape=True)
     doc.build(story)
@@ -253,19 +269,34 @@ def property_statement_pdf(outdir, property_id, year=None, from_s=None, to_s=Non
         [core.t('credit'), _money(rep["credit"])],
         [core.t('contracts_total'), _money(rep["total"])],
     ]
+    if rep["discount"] > core.D("0.005"):
+        kpi_rows.insert(2, [core.t('discounts_total'), _money(rep["discount"])])
     from reportlab.platypus import Spacer
     story.append(_table([core.t('metric'), core.t('amount')], kpi_rows, [95, 75]))
     story.append(Spacer(1, 8))
+    show_disc = rep["discount"] > core.D("0.005")
     lines = [[ln.get("contract_no") or "", ln.get("party") or "", ln.get("unit") or "",
-              core.t_status(ln.get("status") or ""), ln.get("total"), ln.get("paid"),
-              ln.get("remaining"), ln.get("overdue")] for ln in rep["lines"]]
+              core.t_status(ln.get("status") or ""), ln.get("total"), ln.get("paid")]
+             + ([ln.get("discount")] if show_disc else [])
+             + [ln.get("remaining"), ln.get("overdue")] for ln in rep["lines"]]
     if lines:
         width = _page_width(True)
-        weights = [2.4, 3.4, 1.4, 1.8, 2.4, 2.4, 2.4, 2.2]
+        weights = [2.4, 3.4, 1.4, 1.8, 2.4, 2.4] + ([2.2] if show_disc else []) + [2.4, 2.2]
         widths = [width * w / sum(weights) for w in weights]
-        story.append(_table([core.t('contract'), core.t('party'), core.t('unit'), core.t('status'),
-                             core.t('due'), core.t('paid'), core.t('remaining'), core.t('overdue')],
-                            lines, widths, money_cols=(4, 5, 6, 7)))
+        heads = [core.t('contract'), core.t('party'), core.t('unit'), core.t('status'),
+                 core.t('due'), core.t('paid')] + ([core.t('discount')] if show_disc else []) + \
+                [core.t('remaining'), core.t('overdue')]
+        mcols = tuple(i for i in range(4, len(heads)))
+        story.append(_table(heads, lines, widths, money_cols=mcols))
+    if rep["discounts"]:
+        story.append(Spacer(1, 8))
+        drorows = [[d["discount_date"] or "", d["contract_no"] or "", d["party"] or "",
+                    d["amount"], d["reason"] or ""] for d in rep["discounts"]]
+        width = _page_width(True)
+        weights = [2.4, 2.6, 4.0, 2.6, 5.0]
+        widths = [width * w / sum(weights) for w in weights]
+        story.append(_table([core.t('discount_date'), core.t('contract'), core.t('party'),
+                             core.t('amount'), core.t('reason')], drorows, widths, money_cols=(3,)))
     path = _out_path(outdir, "property-statement")
     doc = _doc(path, landscape=True)
     doc.build(story)
@@ -282,6 +313,8 @@ def contract_statement_pdf(outdir, contract_id):
     net, vat, total = core.contract_amounts(r["rent"], r["apply_vat"], r["vat_inclusive"], r["vat_rate"])
     pays = core.q("SELECT * FROM payments WHERE contract_id=? ORDER BY pay_date", (contract_id,))
     paid = sum((core.D(p["amount"]) for p in pays if not p["voided"]), core.D0)
+    discs = core.q("SELECT * FROM discounts WHERE contract_id=? ORDER BY discount_date, id", (contract_id,))
+    disc_total = sum((core.D(d["amount"]) for d in discs if not d["voided"]), core.D0)
     story = []
     _header(story, f"Rento — {core.t('contract')} {r['contract_no']}",
             f"{r['party']} · {r['unit_no'] or ''}")
@@ -289,8 +322,8 @@ def contract_statement_pdf(outdir, contract_id):
         [core.t('start_date'), r["start_date"] or "", core.t('end_date'), r["end_date"] or ""],
         [core.t('amount'), _money(r["rent"]), core.t('cycle'), core.t_option(r["cycle"])],
         [core.t('total_after_vat'), _money(total), core.t('vat'), _money(vat)],
-        [core.t('paid'), _money(paid), core.t('remaining'), _money(max(core.D0, total - paid))],
-        [core.t('status'), core.t_status(r["status"]), core.t('type'), core.t_type(r["contract_type"])],
+        [core.t('paid'), _money(paid), core.t('remaining'), _money(max(core.D0, total - paid - disc_total))],
+        [core.t('discounts_total'), _money(disc_total), core.t('status'), core.t_status(r["status"])],
     ]
     story.append(_table(["", "", "", ""], info, [80, 80, 80, 80]))
     from reportlab.platypus import Spacer
@@ -303,6 +336,15 @@ def contract_statement_pdf(outdir, contract_id):
         widths = [width * w / sum(weights) for w in weights]
         story.append(_table([core.t('date'), core.t('method'), core.t('receipt_no'),
                              core.t('amount'), core.t('status')], rows, widths, money_cols=(3,)))
+    if discs:
+        story.append(Spacer(1, 8))
+        drows = [[d["discount_date"], d["amount"], d["reason"] or "",
+                  core.t('voided_status') if d["voided"] else core.t('active_status')] for d in discs]
+        width = _page_width(True)
+        weights = [2.4, 2.4, 5.0, 2.2]
+        widths = [width * w / sum(weights) for w in weights]
+        story.append(_table([core.t('discount_date'), core.t('amount'), core.t('reason'),
+                             core.t('status')], drows, widths, money_cols=(1,)))
     path = _out_path(outdir, f"contract-{r['contract_no']}")
     doc = _doc(path, landscape=True)
     doc.build(story)

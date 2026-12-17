@@ -38,7 +38,7 @@ except ImportError:
     pass
 
 
-APP_VERSION = "4.1.5-android"
+APP_VERSION = "4.1.6-android"
 class ApiError(Exception):
     def __init__(self, message, status=400):
         super().__init__(message)
@@ -268,9 +268,17 @@ def forms():
             {"key": "amount", "label": core.t('amount'), "type": "entry", "default": "0"},
             {"key": "pay_date", "label": core.t('date'), "type": "date", "default": core.today_s()},
             {"key": "due_date", "label": core.t('due_date'), "type": "date", "optional": True},
+            {"key": "discount", "label": core.t('discount'), "type": "entry"},
+            {"key": "discount_reason", "label": core.t('discount_reason'), "type": "entry"},
             {"key": "method", "label": core.t('method'), "type": "combo",
              "options": [("نقدي", "نقدي"), ("تحويل بنكي", "تحويل بنكي"), ("شيك", "شيك"), ("شبكة", "شبكة")], "default": "نقدي"},
             {"key": "receipt_no", "label": core.t('receipt_no'), "type": "entry"},
+            {"key": "notes", "label": core.t('notes'), "type": "text"},
+        ]),
+        "discount": _fields([
+            {"key": "amount", "label": core.t('discount_amount'), "type": "entry"},
+            {"key": "discount_date", "label": core.t('discount_date'), "type": "date", "default": core.today_s()},
+            {"key": "reason", "label": core.t('discount_reason'), "type": "entry", "optional": True},
             {"key": "notes", "label": core.t('notes'), "type": "text"},
         ]),
         "ticket": _fields([
@@ -321,6 +329,10 @@ UI_LABEL_KEYS = (
     "opening_balance_label payment_history timeline invoice_installment payment_receipt voided_label "
     "no_dues no_payments_period collect_oldest_first collect_opening_first opening_balance_stale remaining_after payment_saved no_collectable "
     "installment_label installment_of contract_remaining_total "
+    "record_discount discount discounts discount_amount discount_date discount_reason reason discounts_total "
+    "discount_saved discount_voided void_discount discount_void_confirm remaining_after_pay_discount "
+    "remaining_after_discount no_discounts discount_positive discount_exceeds_remaining "
+    "payment_discount_exceeds discount_stale void_reason_required "
     "expense_contract_label period back view_all stale_form "
     "inst_paid inst_partial inst_overdue inst_upcoming "
     "owners owner owner_statement owner_payouts commission_pct commission gross_collected "
@@ -411,6 +423,7 @@ def dashboard(year=None):
             "rev_net": float(totals["rev_net"]),
             "exp_net": float(totals["exp_net"]),
             "vat_payable": float(totals["vat_payable"]),
+            "discounts": float(totals["discounts"]),
         },
         "expiring": jsonable([{
             "id": r["id"], "contract_no": r["contract_no"], "party": r["party"],
@@ -704,7 +717,12 @@ def contract_detail(cid):
     pays = core.q("""SELECT p.*, COALESCE(p.voided,0) AS voided FROM payments p
                      WHERE p.contract_id=? ORDER BY p.pay_date DESC, p.id DESC""", (cid,))
     sched = core.q("SELECT * FROM installments WHERE contract_id=? ORDER BY seq", (cid,))
+    discs = core.q("""SELECT d.*, COALESCE(d.voided,0) AS voided FROM discounts d
+                      WHERE d.contract_id=? ORDER BY d.discount_date DESC, d.id DESC""", (cid,))
     paid = sum((core.D(p["amount"]) for p in pays if not p["voided"]), core.D0)
+    disc_total = sum((core.D(d["amount"]) for d in discs if not d["voided"]), core.D0)
+    bal = core.contract_balances(with_carried=True).get(cid) or {}
+    remaining = bal.get("remaining", max(core.D0, total - paid - disc_total))
     return jsonable({
         "contract": {"id": r["id"], "contract_no": r["contract_no"], "contract_type": r["contract_type"],
                      "type_label": core.t_type(r["contract_type"]), "unit_id": r["unit_id"],
@@ -716,10 +734,14 @@ def contract_detail(cid):
                      "vat_inclusive": r["vat_inclusive"], "vat_rate": r["vat_rate"],
                      "party": r["party"], "unit_no": r["unit_no"], "prop": r["prop"]},
         "amounts": {"net": float(net), "vat": float(vat), "total": float(total),
-                    "paid": float(paid), "remaining": float(max(core.D0, total - paid))},
+                    "paid": float(paid), "discount": float(disc_total),
+                    "remaining": float(remaining)},
         "payments": [{"id": p["id"], "amount": p["amount"], "pay_date": p["pay_date"],
                       "due_date": p["due_date"], "method": p["method"], "receipt_no": p["receipt_no"],
                       "voided": bool(p["voided"]), "void_reason": p["void_reason"]} for p in pays],
+        "discounts": [{"id": d["id"], "amount": d["amount"], "discount_date": d["discount_date"],
+                       "reason": d["reason"] or "", "notes": d["notes"] or "",
+                       "voided": bool(d["voided"]), "void_reason": d["void_reason"]} for d in discs],
         "schedule": [{"seq": s["seq"], "due_date": s["due_date"], "amount": s["amount"]} for s in sched],
     })
 
@@ -743,10 +765,12 @@ def delete_contract(cid, user_id):
     r = core.q1("SELECT * FROM contracts WHERE id=?", (cid,))
     if not r:
         raise ApiError(core.t("no_data"), 404)
-    if core.q1("SELECT 1 FROM payments WHERE contract_id=?", (cid,)):
+    if core.q1("SELECT 1 FROM payments WHERE contract_id=?", (cid,)) or \
+            core.q1("SELECT 1 FROM discounts WHERE contract_id=?", (cid,)):
         raise ApiError(core.t("contract_has_payments"))
     con = core.get_db_connection()
     try:
+        con.execute("DELETE FROM discounts WHERE contract_id=?", (cid,))
         con.execute("DELETE FROM installments WHERE contract_id=?", (cid,))
         con.execute("DELETE FROM year_openings WHERE contract_id=?", (cid,))
         con.execute("DELETE FROM contracts WHERE id=?", (cid,))
@@ -810,7 +834,11 @@ def save_payment(d, user_id, pid=None):
                                 or type(payload["contract_id"]) is not int
                                 or type(expected) not in (int, float)):
             raise ValueError(core.t("invalid_number"))
-        core.save_payment_record(payload, user_id, pid, installment_seq=seq, expected_remaining=expected)
+        disc = d.get("discount")
+        if disc in (None, ""):
+            disc = None
+        core.save_payment_record(payload, user_id, pid, installment_seq=seq, expected_remaining=expected,
+                                 discount=disc, discount_reason=d.get("discount_reason") or "")
     except ValueError as exc:
         raise ApiError(str(exc))
     return True
@@ -840,6 +868,33 @@ def void_payment(pid, reason, user_id):
     return True
 
 
+def save_discount(d, user_id):
+    payload = {
+        "contract_id": d.get("contract_id"), "amount": d.get("amount"),
+        "discount_date": d.get("discount_date") or core.today_s(),
+        "reason": d.get("reason") or "", "notes": d.get("notes") or "",
+        "due_date": d.get("due_date") or "",
+    }
+    seq = d.get("installment_seq")
+    expected = d.get("expected_remaining")
+    if not (type(seq) is int or seq == "opening") or type(payload["contract_id"]) is not int \
+            or type(expected) not in (int, float):
+        raise ApiError(core.t("invalid_number"))
+    try:
+        did = core.save_discount_record(payload, user_id, installment_seq=seq, expected_remaining=expected)
+    except ValueError as exc:
+        raise ApiError(str(exc))
+    return {"id": did}
+
+
+def void_discount(did, reason, user_id):
+    try:
+        core.void_discount_record(did, reason, user_id)
+    except ValueError as exc:
+        raise ApiError(str(exc), 404 if str(exc) == core.t("no_data") else 400)
+    return True
+
+
 # ---------------------------------------------------------------- balances
 
 def balances():
@@ -857,6 +912,7 @@ def balances():
             "life_due": float(lt[0]), "life_paid": float(lt[1]),
             "life_remaining": float(lt[2]), "life_credit": float(lt[3]),
             "remaining": float(b.get("remaining", core.D0)),
+            "discount": float(b.get("discount", core.D0)),
             "credit": float(b.get("credit", core.D0)),
             "overdue": float(b.get("overdue", core.D0)),
             "carried": float(b.get("carried", core.D0)),
@@ -996,23 +1052,28 @@ def reports(kind="summary", scope_id=None, year=None, from_s=None, to_s=None):
         "subjects": subjects, "from": from_s or "", "to": to_s or "",
         "period": core.report_period_text(None if custom else year, from_s, to_s),
         "totals": {"rev_net": float(totals["rev_net"]), "exp_net": float(totals["exp_net"]),
-                   "vat_payable": float(totals["vat_payable"])},
+                   "vat_payable": float(totals["vat_payable"]),
+                   "discounts": float(totals["discounts"])},
     }
     if kind == "aging":
         data["aging"] = jsonable(core.aging_report(year))
     if kind not in ("summary", "aging") and scope_id is not None:
         rep = core.scoped_report(kind, scope_id, year, from_s or None, to_s or None)
         data["report"] = jsonable({
-            "total": rep["total"], "paid": rep["paid"], "remaining": rep["remaining"],
+            "total": rep["total"], "paid": rep["paid"], "discount": rep["discount"],
+            "remaining": rep["remaining"],
             "credit": rep["credit"], "overdue": rep["overdue"], "carried": rep["carried"],
             "standing": rep["standing"], "has_period": rep["has_period"],
             "count": len(rep["lines"]),
             "lines": [{k: line[k] for k in ("contract_no", "party", "unit", "status",
-                                            "total", "paid", "remaining", "credit", "overdue")
+                                            "total", "paid", "discount", "remaining", "credit", "overdue")
                        if k in line} for line in rep["lines"]],
             "pays": [{k: p[k] for k in ("contract_no", "pay_date", "amount", "method",
                                         "receipt_no", "voided")
                      if k in p.keys()} for p in rep["pays"]],
+            "discounts": [{k: p[k] for k in ("contract_no", "discount_date", "amount", "reason",
+                                             "notes", "party")
+                           if k in p.keys()} for p in rep["discounts"]],
         })
     return data
 

@@ -23,7 +23,7 @@ from rento_core import _parse_sort_key
 UI_OK = "#15803D"
 UI_WARN = "#B45309"
 UI_DANGER = "#B91C1C"
-DESKTOP_VERSION = "4.2.4"
+DESKTOP_VERSION = "4.2.5"
 
 FONT_CANDIDATES = ("IBM Plex Sans Arabic", "Segoe UI")
 _FONT_FAMILY = None
@@ -1476,7 +1476,37 @@ class RPMSApp:
         return win
 
     def _payment_form_fields(self):
-        return [field for field in self.payment_fields([])[1:] if field["key"] not in ("contract_id", "due_date")]
+        fields = [field for field in self.payment_fields([])[1:] if field["key"] not in ("contract_id", "due_date")]
+        fields.insert(2, {"key": "discount", "label": t("discount"), "type": "entry", "default": ""})
+        fields.insert(3, {"key": "discount_reason", "label": t("discount_reason"), "type": "entry", "default": ""})
+        return fields
+
+    @staticmethod
+    def _form_discount(data):
+        raw = str(data.get("discount") or "").strip()
+        if not raw:
+            return D0, True
+        try:
+            value = D(collection_payment_amount(raw))
+        except Exception:
+            return D0, False
+        return (value, True) if value >= 0 else (D0, False)
+
+    def _payment_preview_rows(self, base_label, base_amount, data, balance):
+        try: amount = D(collection_payment_amount(data["amount"]))
+        except Exception: amount = D0
+        disc, disc_ok = self._form_discount(data)
+        total = amount + disc
+        valid = disc_ok and D0 < amount and total <= balance
+        rows = [(base_label, fmt_money(base_amount), TH["text"])]
+        if base_label != t("remaining"):
+            rows.append((t("remaining"), fmt_money(balance), TH["text"]))
+        if disc > 0:
+            rows.append((t("discount"), fmt_money(disc), TH["text"]))
+        rows.append((t("remaining_after_pay_discount") if disc > 0 else t("remaining_after"),
+                     fmt_money(balance - total) if valid else "—",
+                     TH.get("navy", TH["accent"]) if valid else UI_DANGER))
+        return rows
 
     def collect_dashboard_payment(self, row, after=None):
         balance = D(row["remaining"])
@@ -1485,25 +1515,20 @@ class RPMSApp:
         due_text = t("opening_balance_due") if is_opening else (row.get("due_date") or "—")
 
         def preview(data):
-            try: amount = D(collection_payment_amount(data["amount"]))
-            except Exception: amount = D0
-            valid = D0 < amount <= balance
-            return [
-                (t("due_date"), due_text, TH["text"]),
-                (t("remaining"), fmt_money(balance), TH["text"]),
-                (t("remaining_after"), fmt_money(balance - amount) if valid else "—",
-                 TH.get("navy", TH["accent"]) if valid else UI_DANGER),
-            ]
+            return [(t("due_date"), due_text, TH["text"])] + \
+                self._payment_preview_rows(t("remaining"), balance, data, balance)
 
         def save(data):
+            kwargs = {"discount": (data.get("discount") or "").strip() or None,
+                      "discount_reason": data.get("discount_reason") or ""}
             if is_opening:
                 data.update(contract_id=row["contract_id"], due_date="")
                 save_payment_record(data, self.user["id"], installment_seq="opening",
-                                    expected_remaining=balance)
+                                    expected_remaining=balance, **kwargs)
             else:
                 data.update(contract_id=row["contract_id"], due_date=row["due_date"] or "")
                 save_payment_record(data, self.user["id"], installment_seq=row["seq"],
-                                    expected_remaining=balance)
+                                    expected_remaining=balance, **kwargs)
             self.root.after_idle(after or self.dashboard)
 
         title = t("record_payment")
@@ -1517,24 +1542,62 @@ class RPMSApp:
         fields = self._payment_form_fields()
 
         def preview(data):
-            try: amount = D(collection_payment_amount(data["amount"]))
-            except Exception: amount = D0
-            valid = D0 < amount <= balance
-            return [
-                (t("opening_balance_due"), fmt_money(balance), TH["text"]),
-                (t("remaining_after"), fmt_money(balance - amount) if valid else "—",
-                 TH.get("navy", TH["accent"]) if valid else UI_DANGER),
-            ]
+            return self._payment_preview_rows(t("opening_balance_due"), balance, data, balance)
 
         def save(data):
             data.update(contract_id=contract_id, due_date="")
             save_payment_record(data, self.user["id"], installment_seq="opening",
-                                expected_remaining=balance)
+                                expected_remaining=balance,
+                                discount=(data.get("discount") or "").strip() or None,
+                                discount_reason=data.get("discount_reason") or "")
             self.root.after_idle(after or self.dashboard)
 
         title = t("record_payment")
         self.open_form(f"{title} · {acc['name']}", fields,
                        {"amount": str(balance), "method": "نقدي", "pay_date": today_s()},
+                       save, summary_fn=preview)
+
+    def _discount_form_fields(self):
+        return [
+            {"key": "amount", "label": t("discount_amount"), "type": "entry", "default": ""},
+            {"key": "discount_date", "label": t("discount_date"), "type": "date", "default": today_s()},
+            {"key": "reason", "label": t("discount_reason"), "type": "entry"},
+            {"key": "notes", "label": t("notes"), "type": "text"},
+        ]
+
+    def collect_dashboard_discount(self, row, after=None):
+        balance = D(row["remaining"])
+        if balance <= D("0.005"):
+            return
+        is_opening = row.get("kind") == "opening"
+        fields = self._discount_form_fields()
+        due_text = t("opening_balance_due") if is_opening else (row.get("due_date") or "—")
+
+        def preview(data):
+            try: amount = D(collection_payment_amount(data["amount"]))
+            except Exception: amount = D0
+            valid = D0 < amount <= balance
+            return [
+                (t("due_date"), due_text, TH["text"]),
+                (t("remaining"), fmt_money(balance), TH["text"]),
+                (t("remaining_after_discount"), fmt_money(balance - amount) if valid else "—",
+                 TH.get("navy", TH["accent"]) if valid else UI_DANGER),
+            ]
+
+        def save(data):
+            if is_opening:
+                data.update(contract_id=row["contract_id"], due_date="")
+                save_discount_record(data, self.user["id"], installment_seq="opening",
+                                     expected_remaining=balance)
+            else:
+                data.update(contract_id=row["contract_id"], due_date=row["due_date"] or "")
+                save_discount_record(data, self.user["id"], installment_seq=row["seq"],
+                                     expected_remaining=balance)
+            self.root.after_idle(after or self.dashboard)
+
+        title = t("record_discount")
+        self.open_form(f"{title} · {row['party']} · {row['contract_no']}", fields,
+                       {"amount": "", "discount_date": today_s()},
                        save, summary_fn=preview)
 
     def tenant_account(self, tenant_id, year=None):
@@ -1587,6 +1650,8 @@ class RPMSApp:
         stats = tk.Frame(card, bg=navy); stats.pack(fill="x")
         stat_items = [(t("total"), fmt_money(bal["total"])), (t("paid"), fmt_money(bal["paid"])),
                       (t("overdue"), fmt_money(bal["overdue"]))]
+        if bal.get("discount", D0) > D("0.005"):
+            stat_items.append((t("discount"), fmt_money(bal["discount"])))
         if bal["credit"] > D("0.005"):
             stat_items.append((t("credit"), fmt_money(bal["credit"])))
         if acc["has_opening"]:
@@ -1609,6 +1674,21 @@ class RPMSApp:
             elif first_collect is not None:
                 row = {**first_collect, "party": acc["name"], "kind": "installment"}
                 self.collect_dashboard_payment(row, after=lambda: self.tenant_account(tenant_id, year))
+            else:
+                messagebox.showinfo(t("tenant_account"), t("no_collectable"), parent=self.root)
+
+        def discount_action():
+            if not can_pay:
+                return
+            if acc["opening_overdue"] > D("0.005") and acc.get("carrier_contract_id"):
+                carrier = next((c for c in acc["contracts"] if c["id"] == acc.get("carrier_contract_id")), {})
+                row = {"kind": "opening", "contract_id": acc["carrier_contract_id"], "due_date": "",
+                       "remaining": acc["opening_overdue"], "party": acc["name"],
+                       "contract_no": carrier.get("contract_no", "")}
+                self.collect_dashboard_discount(row, after=lambda: self.tenant_account(tenant_id, year))
+            elif first_collect is not None:
+                row = {**first_collect, "party": acc["name"], "kind": "installment"}
+                self.collect_dashboard_discount(row, after=lambda: self.tenant_account(tenant_id, year))
             else:
                 messagebox.showinfo(t("tenant_account"), t("no_collectable"), parent=self.root)
 
@@ -1637,6 +1717,11 @@ class RPMSApp:
                   disabledforeground=TH["muted"], state="normal" if can_pay else "disabled",
                   bd=0, padx=16, pady=7, font=(ui_font_family(), get_font_size(10), "bold"),
                   cursor="hand2").pack(side=side, padx=(0, 6))
+        tk.Button(actions, text=f"🏷 {t('record_discount')}", command=discount_action,
+                  bg=TH["btn2"], fg=TH["text"], disabledforeground=TH["muted"],
+                  state="normal" if can_pay else "disabled",
+                  bd=0, padx=16, pady=7, font=(ui_font_family(), get_font_size(10), "bold"),
+                  cursor="hand2").pack(side=side, padx=6)
         tk.Button(actions, text=("📄 " + ("تصدير كشف الحساب" if arabic else "Export statement")),
                   command=lambda: self.export_tenant_statement_pdf(tenant_id),
                   bg=TH["btn2"], fg=TH["text"], bd=0, padx=16, pady=7,
@@ -1660,12 +1745,14 @@ class RPMSApp:
         tk.Label(ch, text=f"{t('contracts')} ({len(acc['contracts'])})", bg=TH["card"], fg=TH["text"],
                  font=(ui_font_family(), get_font_size(11), "bold")).pack(side=side)
         if acc["contracts"]:
-            ccols = ("contract", "type", "unit", "period", "total", "paid", "remaining", "overdue", "status")
+            show_disc = any(c.get("discount", D0) > D("0.005") for c in acc["contracts"])
+            ccols = ("contract", "type", "unit", "period", "total", "paid") + \
+                (("discount",) if show_disc else ()) + ("remaining", "overdue", "status")
             cheads = {"contract": t("contract"), "type": t("type"), "unit": t("unit"), "period": t("period"),
-                      "total": t("total_after_vat"), "paid": t("paid"), "remaining": t("remaining"),
-                      "overdue": t("overdue"), "status": t("status")}
+                      "total": t("total_after_vat"), "paid": t("paid"), "discount": t("discount"),
+                      "remaining": t("remaining"), "overdue": t("overdue"), "status": t("status")}
             cw = {"contract": 95, "type": 85, "unit": 140, "period": 165, "total": 95, "paid": 90,
-                  "remaining": 95, "overdue": 90, "status": 85}
+                  "discount": 85, "remaining": 95, "overdue": 90, "status": 85}
             cwrap = tk.Frame(contracts_card, bg=TH["card"]); cwrap.pack(fill="x", padx=12, pady=(0, 10))
             ctree = ttk.Treeview(cwrap, columns=ccols, show="headings", selectmode="browse",
                                  height=min(8, max(2, len(acc["contracts"]))),
@@ -1680,10 +1767,13 @@ class RPMSApp:
                 tags = ["evenrow" if i % 2 else "oddrow"]
                 if c["overdue"] > D("0.005"):
                     tags.append("due")
-                ctree.insert("", "end", tags=tuple(tags), values=(
-                    c["contract_no"], c["type_label"], c["unit"] or "—",
-                    f"{c['start_date'] or '—'} → {c['end_date'] or '—'}", fmt_money(c["total"]),
-                    fmt_money(c["paid"]), fmt_money(c["remaining"]), fmt_money(c["overdue"]), c["status_label"]))
+                vals = [c["contract_no"], c["type_label"], c["unit"] or "—",
+                        f"{c['start_date'] or '—'} → {c['end_date'] or '—'}", fmt_money(c["total"]),
+                        fmt_money(c["paid"])]
+                if show_disc:
+                    vals.append(fmt_money(c.get("discount", D0)))
+                vals += [fmt_money(c["remaining"]), fmt_money(c["overdue"]), c["status_label"]]
+                ctree.insert("", "end", tags=tuple(tags), values=tuple(vals))
             self.enable_tree_sorting(ctree)
             self.table_shell(cwrap, ctree)
 
@@ -1693,6 +1783,38 @@ class RPMSApp:
         th = tk.Frame(tl_card, bg=TH["card"]); th.pack(fill="x", padx=12, pady=(8, 4))
         tk.Label(th, text=t("timeline"), bg=TH["card"], fg=TH["text"],
                  font=(ui_font_family(), get_font_size(11), "bold")).pack(side=side)
+        discount_ids = {}
+
+        def void_selected():
+            sel = ttree.selection()
+            did = discount_ids.get(sel[0]) if sel else None
+            if not did:
+                return
+            if not messagebox.askyesno(t("void_discount"), t("discount_void_confirm"), parent=self.root):
+                return
+            reason = simpledialog.askstring(t("void_discount"), t("void_reason"), parent=self.root)
+            if reason is None:
+                return
+            if not reason.strip():
+                messagebox.showwarning(t("error"), t("void_reason_required"), parent=self.root)
+                return
+            try:
+                void_discount_record(did, reason, self.user["id"])
+            except ValueError as ex:
+                messagebox.showerror(t("error"), str(ex), parent=self.root)
+                return
+            self.tenant_account(tenant_id, year)
+
+        def on_tl_select(event=None):
+            sel = ttree.selection()
+            void_btn.configure(state="normal" if (sel and discount_ids.get(sel[0])) else "disabled")
+
+        void_btn = tk.Button(th, text=t("void_discount"), command=void_selected,
+                             bg=TH["btn2"], fg=TH["text"], disabledforeground=TH["muted"],
+                             state="disabled", bd=0, padx=12, pady=4,
+                             font=(ui_font_family(), get_font_size(9), "bold"), cursor="hand2")
+        void_btn.pack(side=opposite)
+
         entries = []
         if acc["has_opening"]:
             carrier = next((c for c in acc["contracts"] if c["id"] == acc.get("carrier_contract_id")), {})
@@ -1704,13 +1826,14 @@ class RPMSApp:
                             "state": "overdue" if acc["opening_overdue"] > D("0.005") else "paid"})
         for inst in acc["installments"]:
             paid = D(inst["paid"])
+            disc_share = D(inst.get("discount") or 0)
             if inst["status"] == "paid":
                 label, state = t("inst_paid"), "paid"
-            elif inst["overdue"] and paid > D("0.005"):
+            elif inst["overdue"] and (paid + disc_share) > D("0.005"):
                 label, state = f"{t('inst_overdue')} · {t('inst_partial')}", "overdue"
             elif inst["overdue"]:
                 label, state = t("inst_overdue"), "overdue"
-            elif paid > D("0.005"):
+            elif (paid + disc_share) > D("0.005"):
                 label, state = t("inst_partial"), "partial"
             else:
                 label, state = t("inst_upcoming"), "upcoming"
@@ -1719,6 +1842,8 @@ class RPMSApp:
             detail = f"{t('invoice_installment')} #{inst['seq']}"
             if paid > D("0.005"):
                 detail += f" · {t('paid')} {fmt_money(paid)}"
+            if disc_share > D("0.005"):
+                detail += f" · {t('discount')} {fmt_money(disc_share)}"
             detail += f" · {t('remaining')} {fmt_money(inst['remaining'])}"
             entries.append({"sort": (inst["due_date"] or "9999-12-31", 0, inst["contract_no"], inst["seq"] or 0),
                             "date": inst["due_date"] or "—", "kind": t("invoice_installment"),
@@ -1735,6 +1860,22 @@ class RPMSApp:
                             "date": p["pay_date"] or "—", "kind": t("payment_receipt"),
                             "contract": p["contract_no"], "detail": detail,
                             "amount": fmt_money(p["amount"]), "status": status, "state": state})
+        for dsc in acc.get("discounts", []):
+            state = "voided" if dsc["voided"] else "discount"
+            status = t("active_status")
+            detail = t("discount")
+            if dsc["reason"]:
+                detail += f" · {dsc['reason']}"
+            if dsc["voided"]:
+                status = t("voided_status")
+                detail = f"{t('voided_status')}: {dsc['void_reason'] or '—'} · {detail}"
+            entry = {"sort": (dsc["discount_date"] or "9999-12-31", 2, dsc["contract_no"], dsc["id"]),
+                     "date": dsc["discount_date"] or "—", "kind": t("discount"),
+                     "contract": dsc["contract_no"], "detail": detail,
+                     "amount": fmt_money(dsc["amount"]), "status": status, "state": state}
+            if not dsc["voided"]:
+                entry["discount_id"] = dsc["id"]
+            entries.append(entry)
         entries.sort(key=lambda item: item["sort"])
         if not entries:
             tk.Label(tl_card, text=t("no_data"), bg=TH["card"], fg=TH["muted"],
@@ -1758,9 +1899,13 @@ class RPMSApp:
             ttree.tag_configure("paid", foreground=UI_OK)
             ttree.tag_configure("upcoming", foreground=TH["muted"])
             ttree.tag_configure("voided", foreground=TH["muted"])
+            ttree.tag_configure("discount", foreground=TH["accent"])
             for i, e in enumerate(entries):
-                ttree.insert("", "end", tags=(e["state"], "evenrow" if i % 2 else "oddrow"),
-                             values=(e["date"], e["kind"], e["contract"], e["detail"], e["amount"], e["status"]))
+                iid = ttree.insert("", "end", tags=(e["state"], "evenrow" if i % 2 else "oddrow"),
+                                   values=(e["date"], e["kind"], e["contract"], e["detail"], e["amount"], e["status"]))
+                if e.get("discount_id"):
+                    discount_ids[iid] = e["discount_id"]
+            ttree.bind("<<TreeviewSelect>>", on_tl_select)
             self.enable_tree_sorting(ttree)
             self.table_shell(twrap, ttree)
 
@@ -1965,9 +2110,14 @@ class RPMSApp:
                                  bg=TH["btn2"], fg=TH["text"], bd=0, padx=10, pady=5,
                                  font=(ui_font_family(), get_font_size(9)), cursor="hand2")
             acct_btn.pack(fill="x", pady=(6, 0))
+            disc_btn = tk.Button(box, text=t("record_discount"), command=lambda: discount_selected(),
+                                 bg=TH["btn2"], fg=TH["text"], disabledforeground=TH["muted"],
+                                 bd=0, padx=10, pady=5,
+                                 font=(ui_font_family(), get_font_size(9)), cursor="hand2")
+            disc_btn.pack(fill="x", pady=(4, 0))
             return {"box": box, "name": name, "meta": meta, "status": status, "due": due,
                     "amt": amt, "note": note, "fu_lbl": fu_lbl, "pay": pay_btn, "wa": wa_btn,
-                    "fu": fu_btn, "acct": acct_btn}
+                    "fu": fu_btn, "acct": acct_btn, "disc": disc_btn}
 
         side_wrap = tk.Frame(body, bg=TH["card"], width=265)
         side_wrap.pack_propagate(False)
@@ -1996,6 +2146,11 @@ class RPMSApp:
             if row and row["can_collect"] and "payments" in self.menu_buttons:
                 self.collect_dashboard_payment(row)
 
+        def discount_selected():
+            row = selected_row()
+            if row and row["can_collect"] and "payments" in self.menu_buttons:
+                self.collect_dashboard_discount(row)
+
         def wa_selected():
             row = selected_row()
             if row:
@@ -2020,6 +2175,7 @@ class RPMSApp:
                 view["wa"].configure(state="disabled")
                 view["fu"].configure(state="disabled")
                 view["acct"].configure(state="disabled")
+                view["disc"].configure(state="disabled")
                 return
             view["name"].configure(text=row["party"], fg=TH["text"])
             view["meta"].configure(text=f"{row['contract_no']} · {row['unit'] or '—'}")
@@ -2028,6 +2184,8 @@ class RPMSApp:
             amount_txt = fmt_money(row["remaining"])
             if row["paid"] > D("0.005"):
                 amount_txt += f"   ({t('paid')}: {fmt_money(row['paid'])})"
+            if D(row.get("discount") or 0) > D("0.005"):
+                amount_txt += f"   ({t('discount')}: {fmt_money(row['discount'])})"
             view["amt"].configure(text=amount_txt)
             notes = []
             if row["kind"] != "opening" and row.get("installment_count") and row.get("seq"):
@@ -2053,6 +2211,7 @@ class RPMSApp:
             view["fu"].configure(state="normal" if row.get("contract_id") else "disabled")
             can_pay = bool(row["can_collect"]) and "payments" in self.menu_buttons
             view["pay"].configure(state="normal" if can_pay else "disabled")
+            view["disc"].configure(state="normal" if can_pay else "disabled")
             view["wa"].configure(state="normal" if (row["overdue"] and row.get("wa")) else "disabled")
             view["acct"].configure(state="normal" if row.get("tenant_id") else "disabled")
 
@@ -3145,18 +3304,22 @@ class RPMSApp:
                            COALESCE(t.opening_balance, 0) AS tenant_opening,
                            COALESCE((SELECT yo.amount FROM year_openings yo WHERE yo.contract_id=c.id AND yo.year=?), 0) AS year_opening,
                            COALESCE((SELECT SUM(i.amount) FROM installments i WHERE i.contract_id=c.id AND i.due_date < ?), 0) AS pre_due,
-                           COALESCE((SELECT SUM(pay.amount) FROM payments pay WHERE pay.contract_id=c.id AND COALESCE(pay.voided,0)=0 AND pay.pay_date < ?), 0) AS pre_paid,
+                           COALESCE((SELECT SUM(pay.amount) FROM payments pay WHERE pay.contract_id=c.id AND COALESCE(pay.voided,0)=0 AND pay.pay_date < ?), 0)
+                             - COALESCE((SELECT SUM(dsc.amount) FROM discounts dsc WHERE dsc.contract_id=c.id AND COALESCE(dsc.voided,0)=0 AND dsc.discount_date < ?), 0) AS pre_paid,
                            COALESCE((SELECT SUM(i.amount) FROM installments i WHERE i.contract_id=c.id AND i.due_date BETWEEN ? AND ?), 0) AS year_due,
                            COALESCE((SELECT SUM(i.amount) FROM installments i WHERE i.contract_id=c.id AND i.due_date BETWEEN ? AND ? AND i.due_date < ?), 0) AS year_due_past,
-                           COALESCE((SELECT SUM(pay.amount) FROM payments pay WHERE pay.contract_id=c.id AND COALESCE(pay.voided,0)=0 AND pay.pay_date BETWEEN ? AND ?), 0) AS year_paid,
-                           COALESCE((SELECT SUM(pay.amount) FROM payments pay WHERE pay.contract_id=c.id AND COALESCE(pay.voided,0)=0 AND pay.pay_date BETWEEN ? AND ? AND pay.pay_date <= ?), 0) AS year_paid_past
+                           COALESCE((SELECT SUM(pay.amount) FROM payments pay WHERE pay.contract_id=c.id AND COALESCE(pay.voided,0)=0 AND pay.pay_date BETWEEN ? AND ?), 0)
+                             + COALESCE((SELECT SUM(dsc.amount) FROM discounts dsc WHERE dsc.contract_id=c.id AND COALESCE(dsc.voided,0)=0 AND dsc.discount_date BETWEEN ? AND ?), 0) AS year_paid,
+                           COALESCE((SELECT SUM(pay.amount) FROM payments pay WHERE pay.contract_id=c.id AND COALESCE(pay.voided,0)=0 AND pay.pay_date BETWEEN ? AND ? AND pay.pay_date <= ?), 0)
+                             + COALESCE((SELECT SUM(dsc.amount) FROM discounts dsc WHERE dsc.contract_id=c.id AND COALESCE(dsc.voided,0)=0 AND dsc.discount_date BETWEEN ? AND ? AND dsc.discount_date <= ?), 0) AS year_paid_past
                     FROM contracts c
                     LEFT JOIN units u ON c.unit_id = u.id
                     LEFT JOIN properties p ON u.property_id = p.id
                     LEFT JOIN tenants t ON c.tenant_id = t.id
                     WHERE 1=1
                 """
-                qparams = [year, start_s, start_s, start_s, end_s, start_s, end_s, today, start_s, end_s, start_s, end_s, today] + params
+                qparams = [year, start_s, start_s, start_s, start_s, end_s, start_s, end_s, today,
+                           start_s, end_s, start_s, end_s, start_s, end_s, today, start_s, end_s, today] + params
                 year_rows = q(sql + filters + " ORDER BY c.id DESC", qparams)
                 carrier = {}
                 for r in year_rows:
@@ -3216,7 +3379,8 @@ class RPMSApp:
                            COALESCE(t.name, c.landlord_name, '—') AS party, p.name AS prop,
                            COALESCE(t.opening_balance, 0) AS opening,
                            c.rent, c.apply_vat, c.vat_inclusive, COALESCE(c.vat_rate, 15) AS vat_rate, c.status,
-                           COALESCE((SELECT SUM(pay.amount) FROM payments pay WHERE pay.contract_id = c.id AND COALESCE(pay.voided,0) = 0), 0) AS paid
+                           COALESCE((SELECT SUM(pay.amount) FROM payments pay WHERE pay.contract_id = c.id AND COALESCE(pay.voided,0) = 0), 0)
+                             + COALESCE((SELECT SUM(dsc.amount) FROM discounts dsc WHERE dsc.contract_id = c.id AND COALESCE(dsc.voided,0) = 0), 0) AS paid
                     FROM contracts c
                     LEFT JOIN units u ON c.unit_id = u.id
                     LEFT JOIN properties p ON u.property_id = p.id
@@ -4640,13 +4804,14 @@ class RPMSApp:
             s = tree.selection()
             if not s: return
             cid = tree.item(s[0])["values"][0]; r = q1("SELECT * FROM contracts WHERE id=?", (cid,))
-            if q1("SELECT 1 FROM payments WHERE contract_id=?", (cid,)):
+            if q1("SELECT 1 FROM payments WHERE contract_id=?", (cid,)) or q1("SELECT 1 FROM discounts WHERE contract_id=?", (cid,)):
                 messagebox.showwarning(t("error"), t("contract_has_payments")); return
             if not messagebox.askyesno(t("confirm"), t("confirm_delete")): return
             con = get_db_connection(); con.row_factory = sqlite3.Row
             try:
                 con.execute("DELETE FROM installments WHERE contract_id=?", (cid,))
                 con.execute("DELETE FROM year_openings WHERE contract_id=?", (cid,))
+                con.execute("DELETE FROM discounts WHERE contract_id=?", (cid,))
                 con.execute("DELETE FROM contracts WHERE id=?", (cid,))
                 audit(self.user["id"], "حذف عقد", f"{r['contract_no']} | {fmt_money(D(r['rent']))}", con=con)
                 refresh_unit_status(r["unit_id"], con=con)
@@ -4964,6 +5129,11 @@ class RPMSApp:
         tk.Label(row, text=f"🧾 {t('vat_payable')}:", bg=TH["card"], fg=TH["text2"], font=(ui_font_family(), get_font_size(11), "bold")).pack(side=side, padx=15)
         tk.Label(row, text=fmt_money(tot["vat_payable"]), bg=TH["card"], fg=TH["navy"], font=(ui_font_family(), get_font_size(11), "bold")).pack(side=side)
 
+        if tot.get("discounts", D0) > D("0.005"):
+            row = tk.Frame(box, bg=TH["card"]); row.pack(fill="x", pady=4)
+            tk.Label(row, text=f"🏷 {t('discounts_total')}:", bg=TH["card"], fg=TH["text2"], font=(ui_font_family(), get_font_size(11), "bold")).pack(side=side, padx=15)
+            tk.Label(row, text=fmt_money(tot["discounts"]), bg=TH["card"], fg=TH["accent"], font=(ui_font_family(), get_font_size(11), "bold")).pack(side=side)
+
         vrow = tk.Frame(box, bg=TH["card"]); vrow.pack(fill="x", pady=(8, 0))
         tk.Button(vrow, text=f"🧾 {t('vat_report')}", command=self.vat_report_window, bg=TH["accent"], fg="#FFFFFF", padx=16, pady=7, bd=0, font=(ui_font_family(), get_font_size(10), "bold"), cursor="hand2").pack(side=side, padx=6)
 
@@ -4983,6 +5153,7 @@ class RPMSApp:
         r2 = tk.Frame(pf, bg=TH["card"]); r2.pack(fill="x", pady=5)
         tk.Button(r2, text=f"📊 {t('export_contracts')}", command=lambda: self.export_table_pdf("contracts", t('contracts'), "SELECT c.contract_no, c.contract_type, COALESCE(t.name, c.landlord_name, '—'), u.unit_no, c.start_date, c.end_date, c.rent, c.apply_vat, c.status FROM contracts c LEFT JOIN tenants t ON c.tenant_id=t.id LEFT JOIN units u ON c.unit_id=u.id", [t('contract'), t('type'), t('party'), t('unit'), t('start_date'), t('end_date'), t('amount'), t('apply_vat'), t('status')], [2.5, 2, 3.5, 1.5, 2.2, 2.2, 2.8, 2.5, 2], money_cols=(6,), translators={1: t_type, 7: t_option, 8: t_status}), bg=TH["card"], fg=TH["text"], highlightbackground=TH["card_border"], highlightthickness=1, padx=18, pady=9, bd=0, font=(ui_font_family(), get_font_size(10), "bold")).pack(side=side, padx=6)
         tk.Button(r2, text=f"💰 {t('export_payments')}", command=lambda: self.export_table_pdf("payments", t('payments'), "SELECT c.contract_no, c.contract_type, COALESCE(t.name, c.landlord_name, '—'), p.amount, p.pay_date, p.due_date, p.method, p.receipt_no FROM payments p LEFT JOIN contracts c ON p.contract_id=c.id LEFT JOIN tenants t ON c.tenant_id=t.id WHERE COALESCE(p.voided,0)=0", [t('contract'), t('type'), t('party'), t('amount'), t('date'), t('due_date'), t('method'), t('receipt_no')], [2.5, 2, 3.5, 2.8, 2.5, 2.5, 2.2, 2.2], money_cols=(3,), translators={1: t_type, 6: t_option}), bg=TH["card"], fg=TH["text"], highlightbackground=TH["card_border"], highlightthickness=1, padx=18, pady=9, bd=0, font=(ui_font_family(), get_font_size(10), "bold")).pack(side=side, padx=6)
+        tk.Button(r2, text=f"🏷 {t('export_discounts')}", command=lambda: self.export_table_pdf("discounts", t('discounts'), "SELECT c.contract_no, d.amount, d.discount_date, d.reason, d.notes FROM discounts d LEFT JOIN contracts c ON d.contract_id=c.id WHERE COALESCE(d.voided,0)=0 ORDER BY d.discount_date, d.id", [t('contract'), t('amount'), t('discount_date'), t('reason'), t('notes')], [2.5, 2.8, 2.5, 4, 5], money_cols=(1,)), bg=TH["card"], fg=TH["text"], highlightbackground=TH["card_border"], highlightthickness=1, padx=18, pady=9, bd=0, font=(ui_font_family(), get_font_size(10), "bold")).pack(side=side, padx=6)
         tk.Button(r2, text=f"👥 {t('export_tenants')}", command=lambda: self.export_table_pdf("tenants", t('tenants'), "SELECT id, name, id_no, phone, email, work, opening_balance FROM tenants", [t('id'), t('name'), t('id_no'), t('phone'), t('email'), t('work'), t('opening_balance')], [1.5, 4, 3, 3, 4, 4, 3], money_cols=(6,)), bg=TH["card"], fg=TH["text"], highlightbackground=TH["card_border"], highlightthickness=1, padx=18, pady=9, bd=0, font=(ui_font_family(), get_font_size(10), "bold")).pack(side=side, padx=6)
 
         tk.Label(page, text=f"📦 {t('data_tools')}", bg=TH["bg"], font=(ui_font_family(), get_font_size(14), "bold"), fg=TH["text"]).pack(anchor=anchor, padx=30, pady=(16, 5))
@@ -5162,8 +5333,10 @@ class RPMSApp:
         kpis = [(t('contracts_total'), fmt_money(rep["total"]), TH["accent_soft"])]
         if rep.get("standing"):
             kpis.append((t('carried_opening'), fmt_money(rep["standing"]), TH["warning"]))
-        kpis += [(t('paid'), fmt_money(rep["paid"]), TH["success"]),
-                 (t('remaining'), fmt_money(rep["remaining"]), TH["warning"]),
+        kpis.append((t('paid'), fmt_money(rep["paid"]), TH["success"]))
+        if D(rep.get("discount") or 0) > D("0.005"):
+            kpis.append((t('discounts_total'), fmt_money(rep["discount"]), TH["accent"]))
+        kpis += [(t('remaining'), fmt_money(rep["remaining"]), TH["warning"]),
                  (t('overdue'), fmt_money(rep["overdue"]), TH["danger"]),
                  (t('credit'), fmt_money(rep["credit"]), TH["navy"]),
                  (t('contracts'), str(len(rep["lines"])), TH["text"])]
@@ -5202,13 +5375,17 @@ class RPMSApp:
         tk.Label(parent, text=f"📄 {t('contracts')} ({len(rep['lines'])})", bg=TH["bg"], fg=TH["text"],
                  font=(ui_font_family(), get_font_size(11), "bold")).pack(anchor=anchor, padx=30, pady=(12, 2))
         if rep["lines"]:
+            show_disc = D(rep.get("discount") or 0) > D("0.005")
             cols = [("net", t('amount_excl_vat'), 150), ("vat", t('vat'), 105),
                     ("total", t('total_after_vat'), 150), ("carried", t('carried_opening'), 110),
-                    ("paid", t('paid'), 125), ("remaining", t('remaining'), 125),
-                    ("inst", t('remaining_installments'), 130),
-                    ("overdue", t('overdue'), 115), ("no", t('contract'), 95),
-                    ("party", t('party'), 190), ("prop", t('property'), 120),
-                    ("unit", t('unit'), 70), ("type", t('type'), 75)]
+                    ("paid", t('paid'), 125)]
+            if show_disc:
+                cols.append(("discount", t('discount'), 110))
+            cols += [("remaining", t('remaining'), 125),
+                     ("inst", t('remaining_installments'), 130),
+                     ("overdue", t('overdue'), 115), ("no", t('contract'), 95),
+                     ("party", t('party'), 190), ("prop", t('property'), 120),
+                     ("unit", t('unit'), 70), ("type", t('type'), 75)]
             frame = tk.Frame(parent, bg=TH["card"], highlightbackground=TH.get("card_border", "#334155"), highlightthickness=1)
             frame.pack(fill="x", padx=30, pady=4)
             tree = ttk.Treeview(frame, columns=[c[0] for c in cols], show="headings",
@@ -5217,13 +5394,16 @@ class RPMSApp:
                 tree.heading(key, text=label); tree.column(key, width=width, anchor="center")
             tree.tag_configure('oddrow', background=TH["card"]); tree.tag_configure('evenrow', background=TH["bg"])
             for idx, line in enumerate(rep["lines"]):
-                tree.insert("", "end", values=(
-                    fmt_money(line["net"]), fmt_money(line["vat"]), fmt_money(line["total"]),
-                    fmt_money(line["carried"]), fmt_money(line["paid"]), fmt_money(line["remaining"]),
-                    str(line["open_installments"]), fmt_money(line["overdue"]),
-                    line["contract_no"], line["party"] or "—",
-                    line["prop_name"] or "—", line["unit_no"] or "—", t_type(line["contract_type"])),
-                    tags=('oddrow' if idx % 2 == 0 else 'evenrow',))
+                vals = [fmt_money(line["net"]), fmt_money(line["vat"]), fmt_money(line["total"]),
+                        fmt_money(line["carried"]), fmt_money(line["paid"])]
+                if show_disc:
+                    vals.append(fmt_money(line.get("discount", D0)))
+                vals += [fmt_money(line["remaining"]),
+                         str(line["open_installments"]), fmt_money(line["overdue"]),
+                         line["contract_no"], line["party"] or "—",
+                         line["prop_name"] or "—", line["unit_no"] or "—", t_type(line["contract_type"])]
+                tree.insert("", "end", values=tuple(vals),
+                            tags=('oddrow' if idx % 2 == 0 else 'evenrow',))
             self.table_shell(frame, tree)
             self.enable_tree_sorting(tree)
             self.autofit_tree(tree)
@@ -5254,6 +5434,27 @@ class RPMSApp:
         else:
             tk.Label(parent, text=t('no_payments'), bg=TH["bg"], fg=TH["muted"],
                      font=(ui_font_family(), get_font_size(9))).pack(anchor=anchor, padx=30)
+
+        if rep.get("discounts"):
+            tk.Label(parent, text=f"🏷 {t('discounts')} ({len(rep['discounts'])})", bg=TH["bg"], fg=TH["text"],
+                     font=(ui_font_family(), get_font_size(11), "bold")).pack(anchor=anchor, padx=30, pady=(12, 2))
+            dcols = [("date", t('discount_date'), 110), ("no", t('contract'), 110), ("party", t('party'), 220),
+                     ("amount", t('amount'), 140), ("reason", t('reason'), 180), ("notes", t('notes'), 200)]
+            dframe = tk.Frame(parent, bg=TH["card"], highlightbackground=TH.get("card_border", "#334155"), highlightthickness=1)
+            dframe.pack(fill="x", padx=30, pady=4)
+            dtree = ttk.Treeview(dframe, columns=[c[0] for c in dcols], show="headings",
+                                 height=min(12, max(3, len(rep["discounts"]))))
+            for key, label, width in dcols:
+                dtree.heading(key, text=label); dtree.column(key, width=width, anchor="center")
+            dtree.tag_configure('oddrow', background=TH["card"]); dtree.tag_configure('evenrow', background=TH["bg"])
+            for idx, dsc in enumerate(rep["discounts"]):
+                dtree.insert("", "end", values=(dsc["discount_date"] or "—", dsc["contract_no"] or "—",
+                                                dsc["party"] or "—", fmt_money(D(dsc["amount"])),
+                                                dsc["reason"] or "—", dsc["notes"] or "—"),
+                             tags=('oddrow' if idx % 2 == 0 else 'evenrow',))
+            self.table_shell(dframe, dtree)
+            self.enable_tree_sorting(dtree)
+            self.autofit_tree(dtree)
 
     def export_scoped_report_pdf(self, kind, scope_id, year, start_s=None, end_s=None):
         imports = self._pdf_imports()
@@ -5301,14 +5502,18 @@ class RPMSApp:
         kpi_vals = [fmt_money_pdf(rep["total"])]
         if rep.get("standing"):
             kpi_heads.append(t('carried_opening')); kpi_vals.append(fmt_money_pdf(rep["standing"]))
-        kpi_heads += [t('paid'), t('remaining'), t('overdue'), t('credit'), t('contracts')]
-        kpi_vals += [fmt_money_pdf(rep["paid"]), fmt_money_pdf(rep["remaining"]),
+        kpi_heads.append(t('paid')); kpi_vals.append(fmt_money_pdf(rep["paid"]))
+        if D(rep.get("discount") or 0) > D("0.005"):
+            kpi_heads.append(t('discounts_total')); kpi_vals.append(fmt_money_pdf(rep["discount"]))
+        kpi_heads += [t('remaining'), t('overdue'), t('credit'), t('contracts')]
+        kpi_vals += [fmt_money_pdf(rep["remaining"]),
                      fmt_money_pdf(rep["overdue"]), fmt_money_pdf(rep["credit"]), str(len(rep["lines"]))]
         kpi_data = [[Paragraph(ar(h), head) for h in kpi_heads],
                     [Paragraph(ar(v), cellc) for v in kpi_vals]]
-        ktbl = Table(kpi_data, colWidths=[(4.2 if len(kpi_heads) == 7 else 4.4)*cm] +
-                     [(3.1 if len(kpi_heads) == 7 else 3.6)*cm] * (len(kpi_heads) - 2) +
-                     [2.6*cm])
+        kn = len(kpi_heads)
+        ktbl = Table(kpi_data, colWidths=[(4.2 if kn <= 7 else 3.8)*cm] +
+                     [(3.1 if kn <= 7 else 2.8)*cm] * (kn - 2) +
+                     [(2.6 if kn <= 7 else 2.2)*cm])
         ktbl.setStyle(TableStyle([('BACKGROUND', (0,0), (-1,0), colors.HexColor('#0d9488')),
                                   ('BACKGROUND', (0,1), (-1,1), colors.HexColor('#ccfbf1')),
                                   ('GRID', (0,0), (-1,-1), 0.5, colors.grey), ('ALIGN', (0,0), (-1,-1), 'CENTER'),
@@ -5332,19 +5537,34 @@ class RPMSApp:
                 story.append(Paragraph(ar("—"), sub))
 
         story.append(Paragraph(ar(f"📄 {t('contracts')} ({len(rep['lines'])})"), section))
-        cdata = [[Paragraph(ar(h), head) for h in [t("contract"), t("type"), t("party"), t("property"), t("unit"),
-                                                   t("amount_excl_vat"), t("vat"), t("total_after_vat"),
-                                                   t('carried_opening'), t("paid"), t("remaining"),
-                                                   t("remaining_installments"), t("overdue")]]]
+        show_disc = D(rep.get("discount") or 0) > D("0.005")
+        line_heads = [t("contract"), t("type"), t("party"), t("property"), t("unit"),
+                      t("amount_excl_vat"), t("vat"), t("total_after_vat"),
+                      t('carried_opening'), t("paid")]
+        if show_disc:
+            line_heads.append(t("discount"))
+        line_heads += [t("remaining"), t("remaining_installments"), t("overdue")]
+        cdata = [[Paragraph(ar(h), head) for h in line_heads]]
         for line in rep["lines"]:
-            cdata.append([Paragraph(ar(line["contract_no"] or "—"), cellc), Paragraph(ar(t_type(line["contract_type"])), cellc),
-                          Paragraph(ar(line["party"] or "—"), cell), Paragraph(ar(line["prop_name"] or "—"), cell),
-                          Paragraph(ar(line["unit_no"] or "—"), cellc), Paragraph(ar(fmt_money_pdf(line["net"])), cellc),
-                          Paragraph(ar(fmt_money_pdf(line["vat"])), cellc), Paragraph(ar(fmt_money_pdf(line["total"])), cellc),
-                          Paragraph(ar(fmt_money_pdf(line["carried"])), cellc),
-                          Paragraph(ar(fmt_money_pdf(line["paid"])), cellc), Paragraph(ar(fmt_money_pdf(line["remaining"])), cellc),
-                          Paragraph(ar(str(line["open_installments"])), cellc), Paragraph(ar(fmt_money_pdf(line["overdue"])), cellc)])
-        ctbl = Table(cdata, colWidths=[2.0*cm, 1.2*cm, 2.2*cm, 1.9*cm, 1.4*cm, 2.6*cm, 2.2*cm, 2.5*cm, 2.6*cm, 2.3*cm, 2.7*cm, 1.8*cm, 2.6*cm], repeatRows=1)
+            row_cells = [Paragraph(ar(line["contract_no"] or "—"), cellc), Paragraph(ar(t_type(line["contract_type"])), cellc),
+                         Paragraph(ar(line["party"] or "—"), cell), Paragraph(ar(line["prop_name"] or "—"), cell),
+                         Paragraph(ar(line["unit_no"] or "—"), cellc), Paragraph(ar(fmt_money_pdf(line["net"])), cellc),
+                         Paragraph(ar(fmt_money_pdf(line["vat"])), cellc), Paragraph(ar(fmt_money_pdf(line["total"])), cellc),
+                         Paragraph(ar(fmt_money_pdf(line["carried"])), cellc),
+                         Paragraph(ar(fmt_money_pdf(line["paid"])), cellc)]
+            if show_disc:
+                row_cells.append(Paragraph(ar(fmt_money_pdf(line.get("discount", D0))), cellc))
+            row_cells += [Paragraph(ar(fmt_money_pdf(line["remaining"])), cellc),
+                          Paragraph(ar(str(line["open_installments"])), cellc),
+                          Paragraph(ar(fmt_money_pdf(line["overdue"])), cellc)]
+            cdata.append(row_cells)
+        if show_disc:
+            c_widths = [1.8*cm, 1.1*cm, 2.0*cm, 1.7*cm, 1.3*cm, 2.3*cm, 2.0*cm, 2.3*cm, 2.3*cm, 2.1*cm,
+                        2.1*cm, 2.3*cm, 1.6*cm, 2.3*cm]
+        else:
+            c_widths = [2.0*cm, 1.2*cm, 2.2*cm, 1.9*cm, 1.4*cm, 2.6*cm, 2.2*cm, 2.5*cm, 2.6*cm, 2.3*cm,
+                        2.7*cm, 1.8*cm, 2.6*cm]
+        ctbl = Table(cdata, colWidths=c_widths, repeatRows=1)
         ctbl.setStyle(TableStyle([('BACKGROUND', (0,0), (-1,0), colors.HexColor('#1e40af')), ('GRID', (0,0), (-1,-1), 0.4, colors.grey),
                                   ('VALIGN', (0,0), (-1,-1), 'MIDDLE'), ('ALIGN', (0,0), (-1,-1), 'CENTER'),
                                   ('ROWBACKGROUNDS', (0,1), (-1,-1), [colors.white, colors.HexColor('#f9fafb')])]))
@@ -5364,6 +5584,19 @@ class RPMSApp:
             story.append(ptbl)
         else:
             story.append(Paragraph(ar(t("no_payments")), sub))
+
+        if rep.get("discounts"):
+            story.append(Paragraph(ar(f"🏷 {t('discounts')} ({len(rep['discounts'])})"), section))
+            ddata = [[Paragraph(ar(h), head) for h in [t("discount_date"), t("contract"), t("party"), t("amount"), t("reason"), t("notes")]]]
+            for dsc in rep["discounts"]:
+                ddata.append([Paragraph(ar(dsc["discount_date"] or "—"), cellc), Paragraph(ar(dsc["contract_no"] or "—"), cellc),
+                              Paragraph(ar(dsc["party"] or "—"), cell), Paragraph(ar(fmt_money_pdf(D(dsc["amount"]))), cellc),
+                              Paragraph(ar(dsc["reason"] or "—"), cell), Paragraph(ar(dsc["notes"] or "—"), cell)])
+            dtbl = Table(ddata, colWidths=[2.6*cm, 2.8*cm, 6*cm, 3.2*cm, 4.2*cm, 4.2*cm], repeatRows=1)
+            dtbl.setStyle(TableStyle([('BACKGROUND', (0,0), (-1,0), colors.HexColor('#b45309')), ('GRID', (0,0), (-1,-1), 0.4, colors.grey),
+                                      ('VALIGN', (0,0), (-1,-1), 'MIDDLE'), ('ALIGN', (0,0), (-1,-1), 'CENTER'),
+                                      ('ROWBACKGROUNDS', (0,1), (-1,-1), [colors.white, colors.HexColor('#fffbeb')])]))
+            story.append(dtbl)
 
         story.extend(pdf_signature_block(font_name))
         try:
@@ -5712,7 +5945,11 @@ class RPMSApp:
         self.export_table_pdf("units", t('export_units'), "SELECT p.name, u.unit_no, u.status, COALESCE(c.rent,0), COALESCE((SELECT SUM(amount) FROM payments WHERE contract_id=c.id AND COALESCE(voided,0)=0),0) FROM units u LEFT JOIN properties p ON u.property_id=p.id LEFT JOIN contracts c ON c.unit_id=u.id AND c.status IN ('نشط','مجدد')", [t('property'), t('unit_no'), t('status'), t('due'), t('paid')], [4, 3, 3, 3, 3], money_cols=(3, 4), translators={2: t_status})
 
     def export_financial_summary_pdf(self):
-        self.export_table_pdf("financial", t("export_financial"), "SELECT status, COUNT(*), SUM(rent) FROM contracts GROUP BY status", [t('status'), t('count'), t('amount')], [4, 4, 4], money_cols=(2,), translators={0: t_status})
+        self.export_table_pdf("financial", t("export_financial"),
+                              "SELECT status, COUNT(*), SUM(rent) FROM contracts GROUP BY status "
+                              "UNION ALL SELECT '__discounts__', 0, COALESCE((SELECT SUM(amount) FROM discounts WHERE COALESCE(voided,0)=0), 0)",
+                              [t('status'), t('count'), t('amount')], [4, 4, 4], money_cols=(2,),
+                              translators={0: lambda v: t('discounts_total') if v == '__discounts__' else t_status(v)})
 
     def export_vat_pdf(self, year=None):
         rows, tot = vat_report_data(year)
@@ -5972,6 +6209,7 @@ class RPMSApp:
 
         contracts = q("SELECT c.*, u.unit_no, p.name AS prop_name FROM contracts c LEFT JOIN units u ON c.unit_id = u.id LEFT JOIN properties p ON u.property_id = p.id WHERE c.tenant_id = ? ORDER BY c.start_date DESC", (tenant_id,))
         payments = q("SELECT p.*, c.contract_no FROM payments p LEFT JOIN contracts c ON p.contract_id = c.id WHERE c.tenant_id = ? AND COALESCE(p.voided,0) = 0 ORDER BY p.pay_date", (tenant_id,))
+        discounts = q("SELECT d.*, c.contract_no FROM discounts d LEFT JOIN contracts c ON d.contract_id = c.id WHERE c.tenant_id = ? AND COALESCE(d.voided,0) = 0 ORDER BY d.discount_date, d.id", (tenant_id,))
 
         total_due_all = D0
         for c in contracts:
@@ -5980,14 +6218,18 @@ class RPMSApp:
 
         opening_bal = D(tenant["opening_balance"])
         total_paid = sum((D(p["amount"]) for p in payments), D0)
-        final_balance = (opening_bal + total_due_all) - total_paid
+        total_discount = sum((D(d["amount"]) for d in discounts), D0)
+        final_balance = (opening_bal + total_due_all) - total_paid - total_discount
         credit_amt = max(D0, -final_balance)
-        opening_left = max(D0, opening_bal - total_paid)
+        opening_left = max(D0, opening_bal - total_paid - total_discount)
         inst_rows = all_installment_rows(tenant_id)
         overdue_amt = sum((i["remaining"] for i in inst_rows if i["status"] == "overdue"), D0) + opening_left
         paid_by_contract = {}
         for p in payments:
             paid_by_contract[p["contract_id"]] = paid_by_contract.get(p["contract_id"], D0) + D(p["amount"])
+        disc_by_contract = {}
+        for dsc in discounts:
+            disc_by_contract[dsc["contract_id"]] = disc_by_contract.get(dsc["contract_id"], D0) + D(dsc["amount"])
         open_inst_by_contract = {}
         for i in inst_rows:
             if i["remaining"] > Decimal("0.005"):
@@ -6027,24 +6269,38 @@ class RPMSApp:
         story.append(Paragraph(ar(t("debits_section")), section))
         carrier_id = tenant_carrier_map().get(tenant_id)
         if contracts:
-            cdata = [[Paragraph(ar(h), head) for h in [t("contract"), t("property"), t("unit"), t("start_date"), t("end_date"), t("amount_excl_vat"), t("vat"), t("total"), t('carried_opening'), t("paid"), t("remaining"), t("remaining_installments")]]]
+            debit_heads = [t("contract"), t("property"), t("unit"), t("start_date"), t("end_date"), t("amount_excl_vat"), t("vat"), t("total"), t('carried_opening'), t("paid")]
+            if total_discount > D("0.005"):
+                debit_heads.append(t("discount"))
+            debit_heads += [t("remaining"), t("remaining_installments")]
+            cdata = [[Paragraph(ar(h), head) for h in debit_heads]]
             for c in contracts:
                 if c["status"] == "ملغي": continue
                 base, vat, total = contract_amounts(c["rent"], c["apply_vat"], c["vat_inclusive"], c["vat_rate"])
                 c_paid = paid_by_contract.get(c["id"], D0)
+                c_disc = disc_by_contract.get(c["id"], D0)
                 c_carried = opening_bal if (c["id"] == carrier_id and c["contract_type"] != "مصروف") else D0
-                c_remaining = max(D0, total + c_carried - c_paid)
+                c_remaining = max(D0, total + c_carried - c_paid - c_disc)
                 c_open = open_inst_by_contract.get(c["id"], 0)
-                cdata.append([
+                c_row = [
                     Paragraph(ar(c["contract_no"]), cellc), Paragraph(ar(c["prop_name"] or "—"), cell),
                     Paragraph(ar(c["unit_no"] or "—"), cellc), Paragraph(ar(c["start_date"] or "—"), cellc),
                     Paragraph(ar(c["end_date"] or "—"), cellc), Paragraph(ar(fmt_money_pdf(base)), cellc),
                     Paragraph(ar(fmt_money_pdf(vat)), cellc), Paragraph(ar(fmt_money_pdf(total)), cellc),
                     Paragraph(ar(fmt_money_pdf(c_carried)), cellc),
-                    Paragraph(ar(fmt_money_pdf(c_paid)), cellc), Paragraph(ar(fmt_money_pdf(c_remaining)), cellc),
-                    Paragraph(ar(str(c_open)), cellc)
-                ])
-            ctbl = Table(cdata, colWidths=[2.0*cm, 2.3*cm, 1.1*cm, 1.9*cm, 1.9*cm, 2.7*cm, 2.3*cm, 2.7*cm, 2.5*cm, 2.4*cm, 2.5*cm, 1.9*cm], repeatRows=1)
+                    Paragraph(ar(fmt_money_pdf(c_paid)), cellc)]
+                if total_discount > D("0.005"):
+                    c_row.append(Paragraph(ar(fmt_money_pdf(c_disc)), cellc))
+                c_row += [Paragraph(ar(fmt_money_pdf(c_remaining)), cellc),
+                          Paragraph(ar(str(c_open)), cellc)]
+                cdata.append(c_row)
+            if total_discount > D("0.005"):
+                c_widths = [1.8*cm, 2.0*cm, 1.0*cm, 1.7*cm, 1.7*cm, 2.4*cm, 2.0*cm, 2.4*cm, 2.2*cm, 2.1*cm,
+                            2.1*cm, 2.2*cm, 1.8*cm]
+            else:
+                c_widths = [2.0*cm, 2.3*cm, 1.1*cm, 1.9*cm, 1.9*cm, 2.7*cm, 2.3*cm, 2.7*cm, 2.5*cm, 2.4*cm,
+                            2.5*cm, 1.9*cm]
+            ctbl = Table(cdata, colWidths=c_widths, repeatRows=1)
             ctbl.setStyle(TableStyle([('BACKGROUND', (0,0), (-1,0), colors.HexColor('#1e40af')), ('GRID', (0,0), (-1,-1), 0.4, colors.grey), ('VALIGN', (0,0), (-1,-1), 'MIDDLE'), ('ALIGN', (0,0), (-1,-1), 'CENTER'), ('ROWBACKGROUNDS', (0,1), (-1,-1), [colors.white, colors.HexColor('#f9fafb')])]))
             story.append(ctbl)
         else: story.append(Paragraph(ar(t("no_contracts")), sub))
@@ -6064,14 +6320,29 @@ class RPMSApp:
             story.append(ptbl)
         else: story.append(Paragraph(ar(t("no_payments")), sub))
 
+        story.append(Paragraph(ar(t("discounts")), section))
+        if discounts:
+            ddata = [[Paragraph(ar(h), head) for h in [t("id"), t("discount_date"), t("contract"), t("amount"), t("reason"), t("notes")]]]
+            for i, dsc in enumerate(discounts, 1):
+                ddata.append([
+                    Paragraph(ar(str(i)), cellc), Paragraph(ar(dsc["discount_date"] or "—"), cellc),
+                    Paragraph(ar(dsc["contract_no"] or "—"), cellc), Paragraph(ar(fmt_money_pdf(dsc["amount"])), cellc),
+                    Paragraph(ar(dsc["reason"] or "—"), cell), Paragraph(ar(dsc["notes"] or "—"), cell)
+                ])
+            dtbl = Table(ddata, colWidths=[1*cm, 2.5*cm, 2.5*cm, 3*cm, 5*cm, 7*cm], repeatRows=1)
+            dtbl.setStyle(TableStyle([('BACKGROUND', (0,0), (-1,0), colors.HexColor('#b45309')), ('GRID', (0,0), (-1,-1), 0.4, colors.grey), ('VALIGN', (0,0), (-1,-1), 'MIDDLE'), ('ALIGN', (0,0), (-1,-1), 'CENTER'), ('ROWBACKGROUNDS', (0,1), (-1,-1), [colors.white, colors.HexColor('#fffbeb')])]))
+            story.append(dtbl)
+        else: story.append(Paragraph(ar(t("no_discounts")), sub))
+
         story.append(Spacer(1, 0.8*cm))
         summary_data = [
-            [Paragraph(ar(h), head) for h in [t("opening_balance"), t("total_due"), t("total_paid"), t("final_balance"), t("credit"), t("overdue")]],
+            [Paragraph(ar(h), head) for h in [t("opening_balance"), t("total_due"), t("total_paid"), t("discounts_total"), t("final_balance"), t("credit"), t("overdue")]],
             [Paragraph(ar(fmt_money_pdf(opening_bal)), cellc), Paragraph(ar(fmt_money_pdf(total_due_all)), cellc),
-             Paragraph(ar(fmt_money_pdf(total_paid)), cellc), Paragraph(ar(fmt_money_pdf(final_balance)), cellc),
+             Paragraph(ar(fmt_money_pdf(total_paid)), cellc), Paragraph(ar(fmt_money_pdf(total_discount)), cellc),
+             Paragraph(ar(fmt_money_pdf(final_balance)), cellc),
              Paragraph(ar(fmt_money_pdf(credit_amt)), cellc), Paragraph(ar(fmt_money_pdf(overdue_amt)), cellc)]
         ]
-        stbl = Table(summary_data, colWidths=[3.6*cm, 3.6*cm, 3.6*cm, 4*cm, 3.6*cm, 3.6*cm])
+        stbl = Table(summary_data, colWidths=[3.2*cm, 3.2*cm, 3.2*cm, 3.4*cm, 3.6*cm, 3.2*cm, 3.2*cm])
         stbl.setStyle(TableStyle([
             ('BACKGROUND', (0,0), (-1,0), colors.HexColor('#0d9488')), ('BACKGROUND', (0,1), (-1,1), colors.HexColor('#ccfbf1')),
             ('GRID', (0,0), (-1,-1), 0.5, colors.grey), ('ALIGN', (0,0), (-1,-1), 'CENTER'),

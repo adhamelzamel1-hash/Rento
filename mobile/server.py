@@ -477,6 +477,15 @@ class Handler(BaseHTTPRequestHandler):
             data = self._body()
             svc.void_payment(int(m.group(1)), data.get("reason"), user["id"])
             self._json({"ok": True})
+        elif path == "/api/discounts" and method == "POST":
+            self._require_page(user, "payments")
+            did = svc.save_discount(self._body(), user["id"])
+            self._json({"ok": True, "id": did["id"]})
+        elif (m := re.fullmatch(r"/api/discounts/(\d+)/void", path)) and method == "POST":
+            self._require_page(user, "payments")
+            data = self._body()
+            svc.void_discount(int(m.group(1)), data.get("reason"), user["id"])
+            self._json({"ok": True})
 
         # ---- owners & payouts
         elif path == "/api/owners" and method == "GET":

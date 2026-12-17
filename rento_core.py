@@ -194,7 +194,8 @@ def contract_amounts(rent, apply_vat, vat_inclusive, vat_rate=None):
     return rent, D0, rent
 
 def contract_financials_locked(cid, rent, start_date, end_date, apply_vat, vat_inclusive, contract_type, vat_rate):
-    if not q1("SELECT 1 FROM payments WHERE contract_id=? AND COALESCE(voided,0)=0", (cid,)): return False
+    if not q1("SELECT 1 FROM payments WHERE contract_id=? AND COALESCE(voided,0)=0", (cid,)) and \
+            not q1("SELECT 1 FROM discounts WHERE contract_id=? AND COALESCE(voided,0)=0", (cid,)): return False
     o = q1("SELECT contract_type FROM contracts WHERE id=?", (cid,))
     if not o: return False
     # Modifying rent amount, dates, and VAT is fully permitted. Only contract_type (revenue vs expense) remains locked if active payments exist.
@@ -1012,6 +1013,24 @@ TRANSLATIONS["ar"].update({
     "more_rows": "+{n} أخرى",
     "select_row_hint": "اختر صفًا من الجدول لعرض التفاصيل",
     "contract_details": "تفاصيل العقد", "owner_details": "تفاصيل المالك",
+    "record_discount": "تسجيل خصم", "discount": "خصم", "discounts": "الخصومات",
+    "discount_amount": "مبلغ الخصم", "discount_date": "تاريخ الخصم",
+    "discount_reason": "سبب الخصم (اختياري)", "reason": "السبب",
+    "discounts_total": "إجمالي الخصومات",
+    "discount_positive": "مبلغ الخصم يجب أن يكون أكبر من صفر",
+    "discount_exceeds_remaining": "مبلغ الخصم أكبر من المتبقي على القسط",
+    "payment_discount_exceeds": "مبلغ الدفعة مع الخصم أكبر من المتبقي",
+    "discount_stale": "تغيّر رصيد المستأجر — راجع أحدث رصيد ثم أعد المحاولة",
+    "discount_saved": "تم تسجيل الخصم", "discount_voided": "تم إلغاء الخصم",
+    "void_discount": "إلغاء الخصم", "discount_void_confirm": "إلغاء هذا الخصم؟",
+    "void_reason_required": "اكتب سبب الإلغاء",
+    "remaining_after_pay_discount": "المتبقي بعد الدفعة والخصم",
+    "remaining_after_discount": "المتبقي بعد الخصم",
+    "export_discounts": "تصدير الخصومات",
+    "no_discounts": "لا توجد خصومات",
+    "discount_opening_label": "خصم على الرصيد الافتتاحي",
+    "discount_on_installment": "خصم على القسط", "discount_modal_title": "خصم للمستأجر",
+    "discount_hint": "الخصم يخفّض المتبقي على المستأجر بنفس ترتيب الدفعات: الرصيد الافتتاحي أولاً ثم الأقساط بالأقدم. لا يُسجَّل ككاش.",
 })
 TRANSLATIONS["en"].update({
     "group_main": "Main", "group_properties": "Properties", "group_finance": "Finance", "group_system": "System",
@@ -1035,6 +1054,24 @@ TRANSLATIONS["en"].update({
     "more_rows": "+{n} more",
     "select_row_hint": "Select a row in the table to see details",
     "contract_details": "Contract details", "owner_details": "Owner details",
+    "record_discount": "Record discount", "discount": "Discount", "discounts": "Discounts",
+    "discount_amount": "Discount amount", "discount_date": "Discount date",
+    "discount_reason": "Discount reason (optional)", "reason": "Reason",
+    "discounts_total": "Total discounts",
+    "discount_positive": "Discount amount must be greater than zero",
+    "discount_exceeds_remaining": "Discount is more than the remaining installment amount",
+    "payment_discount_exceeds": "Payment plus discount is more than the remaining amount",
+    "discount_stale": "The tenant balance has changed — review the latest balance and try again",
+    "discount_saved": "Discount recorded", "discount_voided": "Discount voided",
+    "void_discount": "Void discount", "discount_void_confirm": "Void this discount?",
+    "void_reason_required": "Enter a void reason",
+    "remaining_after_pay_discount": "Remaining after payment and discount",
+    "remaining_after_discount": "Remaining after discount",
+    "export_discounts": "Export discounts",
+    "no_discounts": "No discounts",
+    "discount_opening_label": "Discount on opening balance",
+    "discount_on_installment": "Discount on installment", "discount_modal_title": "Discount for tenant",
+    "discount_hint": "A discount lowers what the tenant owes in the same order as payments: opening balance first, then oldest installments. It is not cash.",
 })
 
 def t(key): return TRANSLATIONS.get(CURRENT_LANG, TRANSLATIONS["ar"]).get(key, key)
@@ -1195,6 +1232,7 @@ def init_db():
     CREATE TABLE IF NOT EXISTS contracts(id INTEGER PRIMARY KEY AUTOINCREMENT, contract_no TEXT UNIQUE, unit_id INTEGER, tenant_id INTEGER, start_date TEXT, end_date TEXT, rent REAL, cycle TEXT, due_timing TEXT DEFAULT 'بداية الفترة', deposit REAL, status TEXT DEFAULT 'نشط', vat_inclusive TEXT DEFAULT 'غير شامل', apply_vat TEXT DEFAULT 'لا', contract_type TEXT DEFAULT 'إيراد', landlord_name TEXT, notes TEXT, created_at TEXT, vat_rate REAL DEFAULT 15, FOREIGN KEY(unit_id) REFERENCES units(id), FOREIGN KEY(tenant_id) REFERENCES tenants(id));
     CREATE TABLE IF NOT EXISTS payments(id INTEGER PRIMARY KEY AUTOINCREMENT, contract_id INTEGER, amount REAL, pay_date TEXT, due_date TEXT, method TEXT, receipt_no TEXT, notes TEXT, created_at TEXT, voided INTEGER DEFAULT 0, void_reason TEXT, voided_at TEXT, voided_by INTEGER, FOREIGN KEY(contract_id) REFERENCES contracts(id));
     CREATE TABLE IF NOT EXISTS installments(id INTEGER PRIMARY KEY AUTOINCREMENT, contract_id INTEGER, seq INTEGER, due_date TEXT, amount REAL, FOREIGN KEY(contract_id) REFERENCES contracts(id));
+    CREATE TABLE IF NOT EXISTS discounts(id INTEGER PRIMARY KEY AUTOINCREMENT, contract_id INTEGER, amount REAL, discount_date TEXT, reason TEXT, notes TEXT, created_at TEXT, voided INTEGER DEFAULT 0, void_reason TEXT, voided_at TEXT, voided_by INTEGER, FOREIGN KEY(contract_id) REFERENCES contracts(id));
     CREATE TABLE IF NOT EXISTS tickets(id INTEGER PRIMARY KEY AUTOINCREMENT, ticket_no TEXT UNIQUE, unit_id INTEGER, tenant_id INTEGER, issue_type TEXT, description TEXT, priority TEXT, status TEXT DEFAULT 'مفتوحة', assigned_to TEXT, est_cost REAL, act_cost REAL, created_at TEXT, resolved_at TEXT, FOREIGN KEY(unit_id) REFERENCES units(id), FOREIGN KEY(tenant_id) REFERENCES tenants(id));
     CREATE TABLE IF NOT EXISTS audit_logs(id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER, action TEXT, entity TEXT, created_at TEXT);
     CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT);
@@ -1204,6 +1242,7 @@ def init_db():
     CREATE TABLE IF NOT EXISTS owner_payouts(id INTEGER PRIMARY KEY AUTOINCREMENT, owner_id INTEGER, period TEXT, gross REAL DEFAULT 0, commission_pct REAL DEFAULT 0, commission REAL DEFAULT 0, deductions REAL DEFAULT 0, deduction_lines TEXT, net REAL DEFAULT 0, pay_date TEXT, method TEXT, reference TEXT, status TEXT DEFAULT 'قيد الصرف', notes TEXT, created_at TEXT, FOREIGN KEY(owner_id) REFERENCES owners(id));
     CREATE INDEX IF NOT EXISTS idx_inst_contract ON installments(contract_id);
     CREATE INDEX IF NOT EXISTS idx_pay_contract ON payments(contract_id);
+    CREATE INDEX IF NOT EXISTS idx_disc_contract ON discounts(contract_id);
     CREATE INDEX IF NOT EXISTS idx_year_openings ON year_openings(year);
     CREATE TABLE IF NOT EXISTS followup_notes(contract_id INTEGER PRIMARY KEY, note TEXT, promise_date TEXT, last_contacted_at TEXT, reminder_count INTEGER DEFAULT 0, created_at TEXT, updated_at TEXT);
     """)
@@ -1274,12 +1313,14 @@ def _ensure_extended_schema():
     ex("CREATE INDEX IF NOT EXISTS idx_year_openings ON year_openings(year)")
     ex("CREATE TABLE IF NOT EXISTS owners(id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, phone TEXT, email TEXT, commission_pct REAL DEFAULT 0, notes TEXT, created_at TEXT)")
     ex("CREATE TABLE IF NOT EXISTS owner_payouts(id INTEGER PRIMARY KEY AUTOINCREMENT, owner_id INTEGER, period TEXT, gross REAL DEFAULT 0, commission_pct REAL DEFAULT 0, commission REAL DEFAULT 0, deductions REAL DEFAULT 0, deduction_lines TEXT, net REAL DEFAULT 0, pay_date TEXT, method TEXT, reference TEXT, status TEXT DEFAULT 'قيد الصرف', notes TEXT, created_at TEXT, FOREIGN KEY(owner_id) REFERENCES owners(id))")
+    ex("CREATE TABLE IF NOT EXISTS discounts(id INTEGER PRIMARY KEY AUTOINCREMENT, contract_id INTEGER, amount REAL, discount_date TEXT, reason TEXT, notes TEXT, created_at TEXT, voided INTEGER DEFAULT 0, void_reason TEXT, voided_at TEXT, voided_by INTEGER, FOREIGN KEY(contract_id) REFERENCES contracts(id))")
+    ex("CREATE INDEX IF NOT EXISTS idx_disc_contract ON discounts(contract_id)")
     try: ex("ALTER TABLE properties ADD COLUMN owner_id INTEGER")
     except sqlite3.OperationalError: pass
     ex("CREATE INDEX IF NOT EXISTS idx_payout_owner_period ON owner_payouts(owner_id, period)")
 
 DATE_COLUMNS = (("contracts", "start_date"), ("contracts", "end_date"), ("payments", "pay_date"),
-                ("payments", "due_date"), ("installments", "due_date"),
+                ("payments", "due_date"), ("discounts", "discount_date"), ("installments", "due_date"),
                 ("fiscal_years", "start_date"), ("fiscal_years", "end_date"),
                 ("owner_payouts", "pay_date"))
 
@@ -1705,39 +1746,53 @@ def all_installment_rows(tenant_id=None, *, contract_id=None, con=None):
     params = []
     if tenant_id: sql += " AND c.tenant_id = ?"; params.append(tenant_id)
     paid_sql = "SELECT contract_id, SUM(amount) AS s FROM payments WHERE COALESCE(voided,0) = 0"
+    disc_sql = "SELECT contract_id, SUM(amount) AS s FROM discounts WHERE COALESCE(voided,0) = 0"
     paid_params = ()
     if contract_id is not None:
         sql += " AND i.contract_id = ?"
         params.append(contract_id)
         paid_sql += " AND contract_id = ?"
+        disc_sql += " AND contract_id = ?"
         paid_params = (contract_id,)
     sql += " ORDER BY i.contract_id, i.due_date, i.seq"
     paid_sql += " GROUP BY contract_id"
+    disc_sql += " GROUP BY contract_id"
     if con is not None:
         con.row_factory = sqlite3.Row
         read = con.execute
     else:
         read = q
-    pool = {r["contract_id"]: D(r["s"]) for r in read(paid_sql, paid_params)}
+    # Each contract's credit is cash payments plus discounts; the opening balance
+    # takes cash first, then discounts, before any installment sees a pound.
+    pool = {}
+    for r in read(paid_sql, paid_params):
+        pool[r["contract_id"]] = [D(r["s"]), D0]
+    for r in read(disc_sql, paid_params):
+        pool.setdefault(r["contract_id"], [D0, D0])[1] = D(r["s"])
     for cid, extra in _standing_openings(con).items():
         if extra > 0 and cid in pool:
-            pool[cid] = max(D0, pool[cid] - extra)
+            cash, disc = pool[cid]
+            use = min(cash, extra)
+            cash -= use; extra -= use
+            use = min(disc, extra) if extra > 0 else D0
+            pool[cid] = [cash, disc - use]
     today = date.today(); out = []
     for r in read(sql, params):
-        amt = D(r["amount"]); avail = pool.get(r["contract_id"], D0)
-        alloc = min(avail, amt) if avail > 0 else D0
-        pool[r["contract_id"]] = avail - alloc
-        rem = amt - alloc
+        amt = D(r["amount"]); cash, disc = pool.get(r["contract_id"], (D0, D0))
+        alloc = min(cash, amt) if cash > 0 else D0
+        disc_alloc = min(disc, amt - alloc) if disc > 0 else D0
+        pool[r["contract_id"]] = [cash - alloc, disc - disc_alloc]
+        rem = amt - alloc - disc_alloc
         due_dt = parse_date(r["due_date"]) or today
         late = (today - due_dt).days
         if rem <= Decimal("0.005"): status = "paid"
         elif late > 0: status = "overdue"
-        elif alloc > 0: status = "partial"
+        elif alloc + disc_alloc > 0: status = "partial"
         else: status = "upcoming"
         out.append({"contract_id": r["contract_id"], "contract_no": r["contract_no"], "contract_type": r["contract_type"],
                     "tenant_id": r["tenant_id"], "party": r["party"], "prop": r["prop"], "unit_no": r["unit_no"],
                     "seq": r["seq"], "due_date": r["due_date"], "due_dt": due_dt, "amount": amt, "paid": alloc,
-                    "remaining": rem, "status": status, "days_late": late if status == "overdue" else 0})
+                    "discount": disc_alloc, "remaining": rem, "status": status, "days_late": late if status == "overdue" else 0})
     return out
 
 def collection_followup(year=None):
@@ -1850,7 +1905,7 @@ def collection_overview(year=None):
     for cid, extra in standing_carried().items():
         b = balances.get(cid)
         if extra > 0 and b is not None and not b["expense"]:
-            left = max(D0, extra - b["paid"])
+            left = max(D0, extra - b["paid"] - b["discount"])
             if left > Decimal("0.005"):
                 opening_left[cid] = left
 
@@ -1871,6 +1926,7 @@ def collection_overview(year=None):
             "due_date": kw.get("due_date", base.get("due_date")),
             "amount": kw.get("amount", base.get("amount", D0)),
             "paid": kw.get("paid", base.get("paid", D0)),
+            "discount": kw.get("discount", base.get("discount", D0)),
             "remaining": kw.get("remaining", base.get("remaining", D0)),
             "overdue": bool(kw["overdue"]), "days_late": kw.get("days_late", 0),
             "status": kw.get("status", base.get("status", "upcoming")),
@@ -1906,7 +1962,7 @@ def collection_overview(year=None):
             b = balances.get(cid)
             if b is None or b["expense"]:
                 continue
-            left = max(D0, extra - b["paid"])
+            left = max(D0, extra - b["paid"] - b["discount"])
             if left <= Decimal("0.005"):
                 continue
             c = q1("""SELECT c.id, c.contract_no, c.tenant_id, c.start_date,
@@ -1931,9 +1987,11 @@ def collection_overview(year=None):
                    COALESCE(yo.amount,
                             COALESCE((SELECT SUM(i.amount) FROM installments i WHERE i.contract_id=c.id AND i.due_date < ?), 0)
                             - COALESCE((SELECT SUM(p.amount) FROM payments p WHERE p.contract_id=c.id AND COALESCE(p.voided,0)=0 AND p.pay_date < ?), 0)
+                            - COALESCE((SELECT SUM(d.amount) FROM discounts d WHERE d.contract_id=c.id AND COALESCE(d.voided,0)=0 AND d.discount_date < ?), 0)
                            ) AS opening,
                    COALESCE((SELECT SUM(i.amount) FROM installments i WHERE i.contract_id=c.id AND i.due_date BETWEEN ? AND ? AND i.due_date < ?), 0) AS due_past,
-                   COALESCE((SELECT SUM(p.amount) FROM payments p WHERE p.contract_id=c.id AND COALESCE(p.voided,0)=0 AND p.pay_date BETWEEN ? AND ? AND p.pay_date <= ?), 0) AS paid_past
+                   (COALESCE((SELECT SUM(p.amount) FROM payments p WHERE p.contract_id=c.id AND COALESCE(p.voided,0)=0 AND p.pay_date BETWEEN ? AND ? AND p.pay_date <= ?), 0)
+                    + COALESCE((SELECT SUM(d.amount) FROM discounts d WHERE d.contract_id=c.id AND COALESCE(d.voided,0)=0 AND d.discount_date BETWEEN ? AND ? AND d.discount_date <= ?), 0)) AS paid_past
             FROM contracts c
             LEFT JOIN tenants t ON c.tenant_id = t.id
             LEFT JOIN units u ON c.unit_id = u.id
@@ -1941,7 +1999,8 @@ def collection_overview(year=None):
             LEFT JOIN year_openings yo ON yo.year=? AND yo.contract_id=c.id
             WHERE c.status != 'ملغي' AND c.contract_type != 'مصروف'
             ORDER BY c.id"""
-            for c in q(contract_sql, (start_s, start_s, start_s, end_s, today_, start_s, end_s, today_, year)):
+            for c in q(contract_sql, (start_s, start_s, start_s, start_s, start_s, end_s, today_,
+                                      start_s, end_s, today_, start_s, end_s, today_, year)):
                 opening = D(c["opening"])
                 due_past = D(c["due_past"])
                 paid_past = D(c["paid_past"])
@@ -2129,7 +2188,7 @@ def tenant_account(tenant_id, year=None):
     if carrier_id and extra > 0:
         b = balances.get(carrier_id)
         if b is not None and not b["expense"]:
-            opening_overdue = max(D0, extra - b["paid"])
+            opening_overdue = max(D0, extra - b["paid"] - b["discount"])
     scope_ids = [ln["id"] for ln in rep["lines"]]
     contracts_out = []
     for ln in rep["lines"]:
@@ -2142,7 +2201,7 @@ def tenant_account(tenant_id, year=None):
             "prop": ln["prop_name"], "unit_no": ln["unit_no"],
             "unit": _unit_label(ln["prop_name"], ln["unit_no"]),
             "net": ln["net"], "vat": ln["vat"], "total": ln["total"],
-            "paid": ln["paid"], "remaining": ln["remaining"],
+            "paid": ln["paid"], "discount": ln["discount"], "remaining": ln["remaining"],
             "credit": ln["credit"], "overdue": ln["overdue"],
             "carried": ln["carried"],
         })
@@ -2155,7 +2214,7 @@ def tenant_account(tenant_id, year=None):
             "prop": r["prop"], "unit_no": r["unit_no"],
             "unit": _unit_label(r["prop"], r["unit_no"]),
             "seq": r["seq"], "due_date": r["due_date"], "amount": r["amount"],
-            "paid": r["paid"], "remaining": r["remaining"], "status": r["status"],
+            "paid": r["paid"], "discount": r["discount"], "remaining": r["remaining"], "status": r["status"],
             "overdue": r["status"] == "overdue", "days_late": r["days_late"],
             "can_collect": bool(first_open.get(r["contract_id"]) is r)
                            and not (r["contract_id"] == carrier_id and opening_overdue > Decimal("0.005")),
@@ -2185,6 +2244,23 @@ def tenant_account(tenant_id, year=None):
             "notes": r["notes"], "voided": bool(r["voided"]), "void_reason": r["void_reason"],
             "created_at": r["created_at"], "wa": info.get("wa", ""),
         })
+    discounts = []
+    for r in q("""SELECT d.id, d.contract_id, d.amount, d.discount_date, d.reason, d.notes,
+                         COALESCE(d.voided,0) AS voided, d.void_reason, d.created_at,
+                         c.contract_no, p2.name AS prop, u.unit_no
+                  FROM discounts d JOIN contracts c ON d.contract_id = c.id
+                  LEFT JOIN units u ON c.unit_id = u.id
+                  LEFT JOIN properties p2 ON u.property_id = p2.id
+                  WHERE c.tenant_id=? ORDER BY d.discount_date, d.id""", (tenant_id,)):
+        if r["contract_id"] not in scope_ids:
+            continue
+        discounts.append({
+            "id": r["id"], "contract_id": r["contract_id"], "contract_no": r["contract_no"],
+            "unit": _unit_label(r["prop"], r["unit_no"]), "amount": D(r["amount"]),
+            "discount_date": r["discount_date"], "reason": r["reason"] or "",
+            "notes": r["notes"] or "", "voided": bool(r["voided"]),
+            "void_reason": r["void_reason"], "created_at": r["created_at"],
+        })
     number = tenant_wa_usable(tenant)
     opening_bal = D(tenant["opening_balance"]) if tenant["opening_balance"] not in (None, "") else D0
     carrier_ln = next((ln for ln in contracts_out if ln["id"] == carrier_id), None)
@@ -2204,10 +2280,12 @@ def tenant_account(tenant_id, year=None):
         "carrier_contract_id": carrier_id if extra > 0 or opening_bal > 0 else None,
         "year": use_year, "period": report_period_text(use_year),
         "has_period": rep["has_period"],
-        "balance": {"total": rep["total"], "paid": rep["paid"], "remaining": rep["remaining"],
+        "balance": {"total": rep["total"], "paid": rep["paid"], "discount": rep["discount"],
+                    "remaining": rep["remaining"],
                     "credit": rep["credit"], "overdue": rep["overdue"],
                     "carried": rep["carried"], "standing": rep["standing"]},
         "contracts": contracts_out, "installments": installments, "payments": pays,
+        "discounts": discounts,
     }
 
 def report_period(year=None, start_s=None, end_s=None):
@@ -2269,15 +2347,20 @@ def contract_balances(with_carried=False):
                   FROM contracts c"""):
         net, vat, total = contract_amounts(r["rent"], r["apply_vat"], r["vat_inclusive"], r["vat_rate"])
         out[r["id"]] = {"net": net, "vat": vat, "total": total, "paid": D0,
-                        "remaining": total, "credit": D0, "overdue": D0,
+                        "discount": D0, "remaining": total, "credit": D0, "overdue": D0,
                         "installments": r["installments"] or 0, "open_installments": 0,
                         "expense": r["contract_type"] == "مصروف"}
     for r in q("SELECT contract_id, SUM(amount) AS s FROM payments WHERE COALESCE(voided,0)=0 GROUP BY contract_id"):
         b = out.get(r["contract_id"])
         if b is None: continue
         b["paid"] = D(r["s"])
-        b["remaining"] = max(D0, b["total"] - b["paid"])
-        b["credit"] = max(D0, b["paid"] - b["total"])
+    for r in q("SELECT contract_id, SUM(amount) AS s FROM discounts WHERE COALESCE(voided,0)=0 GROUP BY contract_id"):
+        b = out.get(r["contract_id"])
+        if b is None: continue
+        b["discount"] = D(r["s"])
+    for b in out.values():
+        b["remaining"] = max(D0, b["total"] - b["paid"] - b["discount"])
+        b["credit"] = max(D0, b["paid"] + b["discount"] - b["total"])
     for i in all_installment_rows():
         b = out.get(i["contract_id"])
         if b is None: continue
@@ -2292,10 +2375,10 @@ def contract_balances(with_carried=False):
                 continue
             due = b["total"] + extra
             b["carried"] = extra
-            b["remaining"] = max(D0, due - b["paid"])
-            b["credit"] = max(D0, b["paid"] - due)
+            b["remaining"] = max(D0, due - b["paid"] - b["discount"])
+            b["credit"] = max(D0, b["paid"] + b["discount"] - due)
             if extra > 0:
-                b["overdue"] += max(D0, extra - b["paid"])
+                b["overdue"] += max(D0, extra - b["paid"] - b["discount"])
     return out
 
 def standing_overdue():
@@ -2306,7 +2389,7 @@ def standing_overdue():
         b = balances.get(cid)
         if b is None or b["expense"] or extra <= 0:
             continue
-        out += max(D0, extra - b["paid"])
+        out += max(D0, extra - b["paid"] - b["discount"])
     return out
 
 def carried_openings(start_dt, year=None):
@@ -2336,7 +2419,8 @@ def scoped_report(kind="summary", scope_id=None, year=None, start_s=None, end_s=
     p_from, p_to = report_period(year, start_s, end_s)
     openings = carried_openings(p_from, year if not (start_s or end_s) else None)
     balances = contract_balances(with_carried=True)
-    rep = {"lines": [], "pays": [], "total": D0, "paid": D0, "remaining": D0, "credit": D0, "overdue": D0,
+    rep = {"lines": [], "pays": [], "discounts": [], "total": D0, "paid": D0, "discount": D0,
+           "remaining": D0, "credit": D0, "overdue": D0,
            "carried": D0, "standing": D0, "has_period": p_from is not None}
     in_scope = set()
     for r in q("""SELECT c.id, c.contract_no, c.contract_type, c.status, c.start_date, c.end_date,
@@ -2360,7 +2444,7 @@ def scoped_report(kind="summary", scope_id=None, year=None, start_s=None, end_s=
         rep["lines"].append(line)
         rep["carried"] += line["opening"]
         rep["standing"] += line["carried"]
-        for key in ("total", "paid", "remaining", "credit", "overdue"):
+        for key in ("total", "paid", "discount", "remaining", "credit", "overdue"):
             rep[key] += line[key]
     pays = []
     for p in q("""SELECT p.id, p.contract_id, p.amount, p.pay_date, p.method, p.receipt_no,
@@ -2374,6 +2458,18 @@ def scoped_report(kind="summary", scope_id=None, year=None, start_s=None, end_s=
         if p_to and (pd is None or pd > p_to): continue
         pays.append(p)
     rep["pays"] = pays
+    discounts = []
+    for p in q("""SELECT d.id, d.contract_id, d.amount, d.discount_date, d.reason, d.notes,
+                         c.contract_no, c.contract_type, COALESCE(t.name, c.landlord_name, '—') AS party
+                  FROM discounts d JOIN contracts c ON d.contract_id = c.id
+                  LEFT JOIN tenants t ON c.tenant_id = t.id
+                  WHERE COALESCE(d.voided,0)=0 ORDER BY d.discount_date, d.id"""):
+        if p["contract_id"] not in in_scope: continue
+        pd = parse_date(p["discount_date"])
+        if p_from and (pd is None or pd < p_from): continue
+        if p_to and (pd is None or pd > p_to): continue
+        discounts.append(p)
+    rep["discounts"] = discounts
     return rep
 
 def refresh_unit_status(unit_id, con=None):
@@ -3211,6 +3307,7 @@ def build_export_workbook():
         [t("tenants"), q1("SELECT COUNT(*) AS n FROM tenants")["n"]],
         [t("contracts"), q1("SELECT COUNT(*) AS n FROM contracts")["n"]],
         [t("payments"), q1("SELECT COUNT(*) AS n FROM payments WHERE COALESCE(voided,0)=0")["n"]],
+        [t("discounts_total"), float(tot["discounts"])],
         [t("tickets"), q1("SELECT COUNT(*) AS n FROM tickets")["n"]],
         [t("revenue_exvat"), float(tot["rev_net"])],
         [t("expense_exvat"), float(tot["exp_net"])],
@@ -3247,12 +3344,22 @@ def build_export_workbook():
                        p.method, p.receipt_no, p.notes, COALESCE(p.voided,0) AS voided, p.void_reason
                        FROM payments p LEFT JOIN contracts c ON p.contract_id=c.id
                        ORDER BY p.pay_date, p.id"""), ("method",))))
+    sheets.append((t("discounts"), [t("contract"), t("amount"), t("discount_date"), t("reason"),
+                   t("notes"), t("status"), t("void_reason")],
+                   [[r["contract_no"], float(D(r["amount"])), r["discount_date"], r["reason"] or "",
+                     r["notes"] or "", t("voided_status") if r["voided"] else t("active_status"),
+                     r["void_reason"] or ""]
+                    for r in q("""SELECT c.contract_no, d.amount, d.discount_date, d.reason, d.notes,
+                                         COALESCE(d.voided,0) AS voided, d.void_reason
+                                  FROM discounts d LEFT JOIN contracts c ON d.contract_id=c.id
+                                  ORDER BY d.discount_date, d.id""")]))
     inst_status = {"paid": t("inst_paid"), "partial": t("inst_partial"),
                    "overdue": t("inst_overdue"), "upcoming": t("inst_upcoming")}
     sheets.append((t("installments"), [t("contract"), t("seq"), t("due_date"), t("amount"),
-                   t("paid"), t("remaining"), t("status")],
+                   t("paid"), t("discount"), t("remaining"), t("status")],
                    [[i["contract_no"], i["seq"], i["due_date"], float(i["amount"]), float(i["paid"]),
-                     float(i["remaining"]), inst_status.get(i["status"], i["status"])] for i in installments]))
+                     float(i.get("discount", 0)), float(i["remaining"]),
+                     inst_status.get(i["status"], i["status"])] for i in installments]))
     sheets.append((t("tickets"), import_template_headers("tickets"),
                    _export_rows("tickets", q("""SELECT tk.ticket_no, p.name AS property, u.unit_no,
                        COALESCE(tt.name, '') AS tenant, tk.issue_type, tk.description, tk.priority,
@@ -3452,6 +3559,8 @@ def lifetime_totals():
     parent, by_uid, _ = _renewal_parent_map(rows)
     paid = {r["contract_id"]: D(r["s"]) for r in
             q("SELECT contract_id, SUM(amount) AS s FROM payments WHERE COALESCE(voided,0)=0 GROUP BY contract_id")}
+    for r in q("SELECT contract_id, SUM(amount) AS s FROM discounts WHERE COALESCE(voided,0)=0 GROUP BY contract_id"):
+        paid[r["contract_id"]] = paid.get(r["contract_id"], D0) + D(r["s"])
     due = {r["uid"]: contract_amounts(r["rent"], r["apply_vat"], r["vat_inclusive"], r["vat_rate"])[2] for r in rows}
     paid_by_uid = {uid: paid.get(by_uid[uid]["id"], D0) for uid in by_uid}
     carrier = {}
@@ -3483,7 +3592,8 @@ def lifetime_totals():
 def contract_carry_amount(contract_id, carry_date):
     due = q1("SELECT COALESCE(SUM(amount), 0) AS s FROM installments WHERE contract_id=? AND due_date <= ?", (contract_id, carry_date))
     paid = q1("SELECT COALESCE(SUM(amount), 0) AS s FROM payments WHERE contract_id=? AND COALESCE(voided,0)=0 AND pay_date <= ?", (contract_id, carry_date))
-    return D(due["s"]) - D(paid["s"])
+    disc = q1("SELECT COALESCE(SUM(amount), 0) AS s FROM discounts WHERE contract_id=? AND COALESCE(voided,0)=0 AND discount_date <= ?", (contract_id, carry_date))
+    return D(due["s"]) - D(paid["s"]) - D(disc["s"])
 
 def carry_balances(year, con=None):
     fy = q1("SELECT * FROM fiscal_years WHERE year=?", (year,))
@@ -3523,13 +3633,16 @@ def year_overdue_total(year):
     rows = q("""SELECT COALESCE(yo.amount,
                               COALESCE((SELECT SUM(i.amount) FROM installments i WHERE i.contract_id=c.id AND i.due_date < ?), 0)
                               - COALESCE((SELECT SUM(p.amount) FROM payments p WHERE p.contract_id=c.id AND COALESCE(p.voided,0)=0 AND p.pay_date < ?), 0)
+                              - COALESCE((SELECT SUM(d.amount) FROM discounts d WHERE d.contract_id=c.id AND COALESCE(d.voided,0)=0 AND d.discount_date < ?), 0)
                              ) AS opening,
                        COALESCE((SELECT SUM(i.amount) FROM installments i WHERE i.contract_id=c.id AND i.due_date BETWEEN ? AND ? AND i.due_date < ?), 0) AS due_past,
-                       COALESCE((SELECT SUM(p.amount) FROM payments p WHERE p.contract_id=c.id AND COALESCE(p.voided,0)=0 AND p.pay_date BETWEEN ? AND ? AND p.pay_date <= ?), 0) AS paid_past
+                       (COALESCE((SELECT SUM(p.amount) FROM payments p WHERE p.contract_id=c.id AND COALESCE(p.voided,0)=0 AND p.pay_date BETWEEN ? AND ? AND p.pay_date <= ?), 0)
+                        + COALESCE((SELECT SUM(d.amount) FROM discounts d WHERE d.contract_id=c.id AND COALESCE(d.voided,0)=0 AND d.discount_date BETWEEN ? AND ? AND d.discount_date <= ?), 0)) AS paid_past
                 FROM contracts c
                 LEFT JOIN year_openings yo ON yo.year=? AND yo.contract_id=c.id
                 WHERE c.status != 'ملغي' AND c.contract_type != 'مصروف'""",
-             (start_s, start_s, start_s, end_s, today, start_s, end_s, today, year))
+             (start_s, start_s, start_s, start_s, start_s, end_s, today,
+              start_s, end_s, today, start_s, end_s, today, year))
     total = D0
     for r in rows:
         opening = D(r["opening"])
@@ -3627,9 +3740,32 @@ def collection_payment_amount(value):
     return pm(txt)
 
 
-def save_payment_record(d, user_id, pid=None, *, installment_seq=None, expected_remaining=None):
+def _credit_totals(con, contract_id):
+    """(cash paid, discounts) non-voided for one contract on the given connection."""
+    paid_row = con.execute(
+        "SELECT COALESCE(SUM(amount),0) AS s FROM payments WHERE contract_id=? AND COALESCE(voided,0)=0",
+        (contract_id,)).fetchone()
+    disc_row = con.execute(
+        "SELECT COALESCE(SUM(amount),0) AS s FROM discounts WHERE contract_id=? AND COALESCE(voided,0)=0",
+        (contract_id,)).fetchone()
+    return D(paid_row["s"]), D(disc_row["s"])
+
+def _stale_installment_msg():
+    return ("راجع أحدث رصيد وابدأ بأقدم قسط مفتوح في العقد."
+            if CURRENT_LANG == "ar" else
+            "Check the latest balance and start with the oldest unpaid installment.")
+
+def save_payment_record(d, user_id, pid=None, *, installment_seq=None, expected_remaining=None,
+                        discount=None, discount_reason=""):
     amount = collection_payment_amount(d["amount"])
     if not 0 < amount < float("inf"): raise ValueError(t("amount_positive"))
+    disc = D0
+    if discount not in (None, ""):
+        disc = D(collection_payment_amount(discount))
+        if not 0 < disc < float("inf"): raise ValueError(t("discount_positive"))
+    discount_reason = (discount_reason or "").strip()
+    if disc > 0 and (pid is not None or installment_seq is None):
+        raise ValueError(t("stale_form"))
     pay_s = norm_date(d["pay_date"]); due_s = norm_date(d["due_date"]) if d["due_date"] else ""
     if not pay_s: raise ValueError(t("invalid_date"))
     if d["due_date"] and not due_s: raise ValueError(t("invalid_date"))
@@ -3639,13 +3775,11 @@ def save_payment_record(d, user_id, pid=None, *, installment_seq=None, expected_
         if installment_seq is not None:
             con.execute("BEGIN IMMEDIATE")
             con.row_factory = sqlite3.Row
-            paid_row = con.execute(
-                "SELECT COALESCE(SUM(amount),0) AS s FROM payments WHERE contract_id=? AND COALESCE(voided,0)=0",
-                (d["contract_id"],)).fetchone()
+            paid, discd = _credit_totals(con, d["contract_id"])
             extra = _standing_openings(con).get(d["contract_id"], D0)
-            open_left = max(D0, extra - D(paid_row["s"])) if extra > 0 else D0
+            open_left = max(D0, extra - paid - discd) if extra > 0 else D0
             if installment_seq == "opening":
-                if (pid is not None or open_left <= Decimal("0.005") or D(amount) > open_left
+                if (pid is not None or open_left <= Decimal("0.005") or D(amount) + disc > open_left
                         or open_left != D(expected_remaining)):
                     raise ValueError(t("opening_balance_stale"))
             else:
@@ -3656,17 +3790,21 @@ def save_payment_record(d, user_id, pid=None, *, installment_seq=None, expected_
                      if row["status"] != "paid" and row["contract_type"] != "مصروف"),
                     None,
                 )
+                remaining = first_open["remaining"] if first_open is not None else D0
                 if (pid is not None or first_open is None or first_open["seq"] != installment_seq
-                        or first_open["due_date"] != due_s or D(amount) > first_open["remaining"]
-                        or first_open["remaining"] != D(expected_remaining)):
-                    raise ValueError(
-                        "راجع أحدث رصيد وابدأ بأقدم قسط مفتوح في العقد."
-                        if CURRENT_LANG == "ar" else
-                        "Check the latest balance and start with the oldest unpaid installment."
-                    )
+                        or first_open["due_date"] != due_s or D(amount) > remaining
+                        or remaining != D(expected_remaining)):
+                    raise ValueError(_stale_installment_msg())
+                if D(amount) + disc > remaining:
+                    raise ValueError(t("payment_discount_exceeds"))
         if pid is None:
             con.execute("INSERT INTO payments(contract_id,amount,pay_date,due_date,method,receipt_no,notes,created_at) VALUES(?,?,?,?,?,?,?,?)", vals + (now(),))
             audit(user_id, "تسجيل دفعة", f"{d['receipt_no']} | {fmt_money(D(amount))}", con=con)
+            if disc > 0:
+                con.execute(
+                    "INSERT INTO discounts(contract_id,amount,discount_date,reason,notes,created_at) VALUES(?,?,?,?,?,?)",
+                    (d["contract_id"], disc, pay_s, discount_reason, "", now()))
+                audit(user_id, "تسجيل خصم", f"{fmt_money(disc)} | {discount_reason} | {d['receipt_no']}", con=con)
         else:
             con.row_factory = sqlite3.Row
             o = con.execute("SELECT amount, COALESCE(voided,0) AS voided FROM payments WHERE id=?", (pid,)).fetchone()
@@ -3681,6 +3819,77 @@ def save_payment_record(d, user_id, pid=None, *, installment_seq=None, expected_
         con.rollback(); log.exception("Saving payment failed"); raise
     finally:
         con.close()
+
+def save_discount_record(d, user_id, *, installment_seq=None, expected_remaining=None):
+    """Record a discount that lowers what the tenant owes (opening first, then oldest installment)."""
+    amount = collection_payment_amount(d["amount"])
+    if not 0 < amount < float("inf"): raise ValueError(t("discount_positive"))
+    disc_s = norm_date(d["discount_date"])
+    if not disc_s: raise ValueError(t("invalid_date"))
+    due_s = norm_date(d.get("due_date")) if d.get("due_date") else ""
+    if d.get("due_date") and not due_s: raise ValueError(t("invalid_date"))
+    cid = d["contract_id"]
+    reason = (d.get("reason") or "").strip()
+    notes = (d.get("notes") or "").strip()
+    con = get_db_connection()
+    try:
+        if installment_seq is not None:
+            con.execute("BEGIN IMMEDIATE")
+            con.row_factory = sqlite3.Row
+            paid, discd = _credit_totals(con, cid)
+            extra = _standing_openings(con).get(cid, D0)
+            open_left = max(D0, extra - paid - discd) if extra > 0 else D0
+            if installment_seq == "opening":
+                if (open_left <= Decimal("0.005") or D(amount) > open_left
+                        or open_left != D(expected_remaining)):
+                    raise ValueError(t("opening_balance_stale"))
+            else:
+                if open_left > Decimal("0.005"):
+                    raise ValueError(t("collect_opening_first"))
+                first_open = next(
+                    (row for row in all_installment_rows(contract_id=cid, con=con)
+                     if row["status"] != "paid" and row["contract_type"] != "مصروف"),
+                    None,
+                )
+                remaining = first_open["remaining"] if first_open is not None else D0
+                if (first_open is None or first_open["seq"] != installment_seq
+                        or first_open["due_date"] != due_s
+                        or remaining != D(expected_remaining)):
+                    raise ValueError(t("discount_stale"))
+                if D(amount) > remaining:
+                    raise ValueError(t("discount_exceeds_remaining"))
+        cur = con.execute(
+            "INSERT INTO discounts(contract_id,amount,discount_date,reason,notes,created_at) VALUES(?,?,?,?,?,?)",
+            (cid, amount, disc_s, reason, notes, now()))
+        did = cur.lastrowid
+        audit(user_id, "تسجيل خصم", f"{fmt_money(D(amount))} | {reason}", con=con)
+        con.commit()
+        return did
+    except Exception:
+        con.rollback(); log.exception("Saving discount failed"); raise
+    finally:
+        con.close()
+
+def void_discount_record(did, reason, user_id):
+    reason = (reason or "").strip()
+    if not reason:
+        raise ValueError(t("void_reason_required"))
+    r = q1("SELECT * FROM discounts WHERE id=?", (did,))
+    if not r:
+        raise ValueError(t("no_data"))
+    if r["voided"]:
+        raise ValueError(t("voided_no_edit"))
+    con = get_db_connection()
+    try:
+        con.execute("UPDATE discounts SET voided=1, void_reason=?, voided_at=?, voided_by=? WHERE id=?",
+                    (reason, now(), user_id, did))
+        audit(user_id, "إلغاء خصم", f"{fmt_money(D(r['amount']))} | {reason}", con=con)
+        con.commit()
+    except Exception:
+        con.rollback(); raise
+    finally:
+        con.close()
+    return True
 
 def save_ticket_record(d, user_id, tid=None):
     con = get_db_connection()
@@ -3702,7 +3911,7 @@ def save_ticket_record(d, user_id, tid=None):
         con.close()
 
 def financial_totals(year=None, start_s=None, end_s=None):
-    r = {k: D0 for k in ("rev_net", "rev_vat", "exp_net", "exp_vat", "cash_in", "cash_out")}
+    r = {k: D0 for k in ("rev_net", "rev_vat", "exp_net", "exp_vat", "cash_in", "cash_out", "discounts")}
     custom = bool(start_s or end_s)
     fy = q1("SELECT * FROM fiscal_years WHERE year=?", (year,)) if (year is not None and not custom) else None
     if custom:
@@ -3717,6 +3926,7 @@ def financial_totals(year=None, start_s=None, end_s=None):
             if c["contract_type"] == "مصروف": r["exp_net"] += net; r["exp_vat"] += vat
             else: r["rev_net"] += net; r["rev_vat"] += vat
         payments = q("SELECT p.amount, c.contract_type FROM payments p JOIN contracts c ON p.contract_id = c.id WHERE COALESCE(p.voided,0) = 0")
+        discounts = q("SELECT d.amount, c.contract_type FROM discounts d JOIN contracts c ON d.contract_id = c.id WHERE COALESCE(d.voided,0) = 0")
     else:
         for c in q("SELECT id, rent, apply_vat, vat_inclusive, contract_type, vat_rate FROM contracts WHERE status != 'ملغي'"):
             net, vat, gross = contract_amounts(c["rent"], c["apply_vat"], c["vat_inclusive"], c["vat_rate"])
@@ -3728,9 +3938,12 @@ def financial_totals(year=None, start_s=None, end_s=None):
             if c["contract_type"] == "مصروف": r["exp_net"] += net_part; r["exp_vat"] += vat_part
             else: r["rev_net"] += net_part; r["rev_vat"] += vat_part
         payments = q("SELECT p.amount, c.contract_type FROM payments p JOIN contracts c ON p.contract_id = c.id WHERE COALESCE(p.voided,0) = 0 AND p.pay_date BETWEEN ? AND ?", (lo, hi))
+        discounts = q("SELECT d.amount, c.contract_type FROM discounts d JOIN contracts c ON d.contract_id = c.id WHERE COALESCE(d.voided,0) = 0 AND d.discount_date BETWEEN ? AND ?", (lo, hi))
     for p in payments:
         if p["contract_type"] == "مصروف": r["cash_out"] += D(p["amount"])
         else: r["cash_in"] += D(p["amount"])
+    for p in discounts:
+        if p["contract_type"] != "مصروف": r["discounts"] += D(p["amount"])
     r["vat_payable"] = r["rev_vat"] - r["exp_vat"]
     return r
 
@@ -4118,7 +4331,7 @@ SYNC_PULL_MAX_PAGES = 200
 SYNC_PULL_OVERLAP = timedelta(days=2)
 SYNC_FULL_PULL_DAYS = 7
 
-SYNC_TABLES = ("owners", "properties", "units", "tenants", "contracts", "payments", "tickets", "owner_payouts", "fiscal_years")
+SYNC_TABLES = ("owners", "properties", "units", "tenants", "contracts", "payments", "discounts", "tickets", "owner_payouts", "fiscal_years")
 SYNC_FIELDS = {
     "owners": ("name", "phone", "email", "commission_pct", "notes", "created_at"),
     "owner_payouts": ("period", "gross", "commission_pct", "commission", "deductions",
@@ -4132,6 +4345,8 @@ SYNC_FIELDS = {
                   "apply_vat", "contract_type", "landlord_name", "notes", "created_at", "vat_rate", "renewed_from"),
     "payments": ("amount", "pay_date", "due_date", "method", "receipt_no", "notes", "created_at",
                  "voided", "void_reason", "voided_at"),
+    "discounts": ("amount", "discount_date", "reason", "notes", "created_at",
+                  "voided", "void_reason", "voided_at"),
     "tickets": ("ticket_no", "issue_type", "description", "priority", "status", "assigned_to",
                 "est_cost", "act_cost", "created_at", "resolved_at"),
     "fiscal_years": ("start_date", "end_date", "created_at"),
@@ -4142,6 +4357,7 @@ SYNC_REFS = {
     "units": {"property_id": ("properties", "property_uid", True)},
     "contracts": {"unit_id": ("units", "unit_uid", True), "tenant_id": ("tenants", "tenant_uid", False)},
     "payments": {"contract_id": ("contracts", "contract_uid", True)},
+    "discounts": {"contract_id": ("contracts", "contract_uid", True)},
     "tickets": {"unit_id": ("units", "unit_uid", False), "tenant_id": ("tenants", "tenant_uid", False)},
 }
 
@@ -4482,6 +4698,7 @@ def sync_apply_records(records):
                     if tbl == "contracts":
                         con.execute("DELETE FROM installments WHERE contract_id=?", (local["id"],))
                         con.execute("DELETE FROM year_openings WHERE contract_id=?", (local["id"],))
+                        con.execute("DELETE FROM discounts WHERE contract_id=?", (local["id"],))
                     con.execute(f"DELETE FROM {tbl} WHERE uid=?", (uid,))
                 con.execute("DELETE FROM sync_tombstones WHERE tbl=? AND uid=?", (tbl, uid))
                 if tbl == "contracts": refresh_unit_status(local["unit_id"], con=con)
