@@ -1999,7 +1999,7 @@ def collection_overview(year=None):
             LEFT JOIN year_openings yo ON yo.year=? AND yo.contract_id=c.id
             WHERE c.status != 'ملغي' AND c.contract_type != 'مصروف'
             ORDER BY c.id"""
-            for c in q(contract_sql, (start_s, start_s, start_s, start_s, start_s, end_s, today_,
+            for c in q(contract_sql, (start_s, start_s, start_s, start_s, end_s, today_,
                                       start_s, end_s, today_, start_s, end_s, today_, year)):
                 opening = D(c["opening"])
                 due_past = D(c["due_past"])
@@ -3641,7 +3641,7 @@ def year_overdue_total(year):
                 FROM contracts c
                 LEFT JOIN year_openings yo ON yo.year=? AND yo.contract_id=c.id
                 WHERE c.status != 'ملغي' AND c.contract_type != 'مصروف'""",
-             (start_s, start_s, start_s, start_s, start_s, end_s, today,
+             (start_s, start_s, start_s, start_s, end_s, today,
               start_s, end_s, today, start_s, end_s, today, year))
     total = D0
     for r in rows:

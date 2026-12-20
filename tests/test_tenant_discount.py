@@ -247,6 +247,24 @@ class TenantDiscountTest(unittest.TestCase):
         finally:
             other.cleanup()
 
+    def test_fiscal_year_overview_and_overdue_include_discounts(self):
+        tid, cid = self.make_tenant("F", 5000)
+        core.ex("INSERT INTO fiscal_years(year,start_date,end_date,created_at) VALUES(?,?,?,?)",
+                (2026, "2026-01-01", "2026-12-31", core.now()))
+        core.ex("INSERT OR REPLACE INTO settings(key,value) VALUES('active_year','2026')")
+        self.assertEqual(core.get_active_year(), 2026)
+        ov = core.collection_overview(2026)
+        self.assertEqual(ov["overdue_total"], Decimal("27000.00"))
+        self.assertEqual(core.year_overdue_total(2026), Decimal("27000.00"))
+        self.assertEqual(ov["overdue_total"], ov["overdue_sum"])
+        opening = next(r for r in self.rows(tid) if r["kind"] == "opening")
+        self.discount(cid, "2000", installment_seq="opening",
+                      expected_remaining=str(opening["remaining"]))
+        ov = core.collection_overview(2026)
+        self.assertEqual(ov["overdue_total"], Decimal("25000.00"))
+        self.assertEqual(core.year_overdue_total(2026), Decimal("25000.00"))
+        self.assertEqual(ov["overdue_total"], ov["overdue_sum"])
+
 
 if __name__ == "__main__":
     unittest.main()

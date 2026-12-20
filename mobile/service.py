@@ -38,7 +38,7 @@ except ImportError:
     pass
 
 
-APP_VERSION = "4.1.6-android"
+APP_VERSION = "4.1.7-android"
 class ApiError(Exception):
     def __init__(self, message, status=400):
         super().__init__(message)
