@@ -5,6 +5,7 @@ import logging, logging.handlers
 import csv, io, zipfile, unicodedata, posixpath
 import xml.etree.ElementTree as ET
 import urllib.request, urllib.error, urllib.parse
+import ssl
 import webbrowser
 from datetime import datetime, date, timedelta, timezone
 from decimal import Decimal, ROUND_HALF_UP, InvalidOperation
@@ -52,6 +53,14 @@ try:
     log.addHandler(_log_handler)
 except Exception:
     log.addHandler(logging.NullHandler())
+
+def _ssl_context():
+    try:
+        import certifi
+        return ssl.create_default_context(cafile=certifi.where())
+    except Exception:
+        return ssl.create_default_context()
+
 
 # ============================================================
 #  الإعدادات والترجمة
@@ -4056,7 +4065,7 @@ def github_update_info(current_version, asset_ext, api_url=None, user_agent="Ren
         "User-Agent": user_agent,
         "Accept": "application/vnd.github+json",
     })
-    with urllib.request.urlopen(req, timeout=15) as resp:
+    with urllib.request.urlopen(req, timeout=15, context=_ssl_context()) as resp:
         releases = json.loads(resp.read().decode("utf-8"))
     return select_update_release(releases, current_version, asset_ext)
 
@@ -4076,7 +4085,7 @@ def download_update_file(url, dest, expected_size=None, expected_digest=None,
     h = hashlib.sha256()
     got = 0
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp, open(part, "wb") as out:
+        with urllib.request.urlopen(req, timeout=timeout, context=_ssl_context()) as resp, open(part, "wb") as out:
             total = expected_size or 0
             if not total:
                 try:
@@ -4811,7 +4820,7 @@ class CloudClient:
         payload = json.dumps(body, ensure_ascii=False).encode("utf-8") if body is not None else None
         req = urllib.request.Request(self.url + path, data=payload, headers=headers, method=method)
         try:
-            with urllib.request.urlopen(req, timeout=30) as resp:
+            with urllib.request.urlopen(req, timeout=30, context=_ssl_context()) as resp:
                 raw = resp.read()
                 return json.loads(raw.decode("utf-8")) if raw.strip() else None
         except urllib.error.HTTPError as e:
