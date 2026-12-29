@@ -23,7 +23,7 @@ from rento_core import _parse_sort_key
 UI_OK = "#15803D"
 UI_WARN = "#B45309"
 UI_DANGER = "#B91C1C"
-DESKTOP_VERSION = "4.2.6"
+DESKTOP_VERSION = "4.2.7"
 
 FONT_CANDIDATES = ("IBM Plex Sans Arabic", "Segoe UI")
 _FONT_FAMILY = None
@@ -1163,11 +1163,10 @@ class RPMSApp:
         edge = "right" if arabic else "left"
         anchor_dir = "e" if arabic else "w"
         win = tk.Toplevel(self.root); win.title(title); win.configure(bg=TH["bg"]); win.transient(self.root); win.grab_set()
+        win.withdraw()
         combo_w = max([f.get("combo_width", 20) for f in fields] or [20])
         want_w = max(720, 320 + combo_w * 10)
-        want_h = max(320, 170 + ((len(fields) + 1) // 2) * 84)
-        w = min(want_w, win.winfo_screenwidth() - 100); h = min(want_h, win.winfo_screenheight() - 140)
-        center_window(win, w, h)
+        w = min(want_w, win.winfo_screenwidth() - 100)
         win.minsize(400, 260)
 
         # Form header
@@ -1267,14 +1266,16 @@ class RPMSApp:
             needed = inner.winfo_reqheight() + 8
             if needed <= canvas.winfo_height():
                 sb.pack_forget()
-                win.configure(height=max(240, win.winfo_reqheight() + needed - canvas.winfo_height()))
             else:
                 sb.pack(side="right", fill="y")
         inner.bind("<Configure>", sync_scroll)
 
-        def sync_width(event):
-            canvas.itemconfig(inner_id, width=event.width)
+        def sync_width(event=None):
+            width = event.width if event is not None else canvas.winfo_width()
+            canvas.itemconfig(inner_id, width=width)
+            sync_scroll()
         canvas.bind("<Configure>", sync_width)
+        canvas.bind("<Map>", lambda event: win.after_idle(sync_width))
 
         def on_wheel(event):
             try: canvas.yview_scroll(int(-1 * (event.delta / 120)), "units")
@@ -1349,6 +1350,12 @@ class RPMSApp:
                   cursor="hand2").pack(side=edge, padx=6)
         win.bind("<Escape>", lambda event: win.destroy())
         win.bind("<Control-Return>", lambda event: save())
+        win.update_idletasks()
+        need_h = (hdr.winfo_reqheight() + footer.winfo_reqheight()
+                  + inner.winfo_reqheight() + 8 + 16)
+        max_h = win.winfo_screenheight() - 140
+        center_window(win, w, max(260, min(need_h, max_h)))
+        win.deiconify()
         if widgets:
             next(iter(widgets.values()))[1].focus_set()
 
