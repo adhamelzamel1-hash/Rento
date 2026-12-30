@@ -169,6 +169,80 @@ class DbTest(unittest.TestCase):
         self.assertEqual(core.setting_get("sync_pull_watermark"), now)
 
 
+class SchemaUpgradeTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        core.DB = os.path.join(self.tmp.name, "test.db")
+        core.CURRENT_LANG = "ar"
+        core.init_db()
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_missing_marker_clears_watermarks_once(self):
+        core.setting_set("sync_pull_watermark", "2026-01-10T00:00:00.000Z")
+        core.setting_set("sync_last_full_pull", "2026-01-10T00:00:00.000Z")
+        core.setting_set("sync_last_push", "2026-01-10T00:00:00.000Z")
+        core.ex("DELETE FROM settings WHERE key='sync_schema_tables'")
+        core.ensure_sync_schema()
+        self.assertEqual(core.setting_get("sync_pull_watermark"), "")
+        self.assertEqual(core.setting_get("sync_last_full_pull"), "")
+        self.assertEqual(core.setting_get("sync_last_push"), "2026-01-10T00:00:00.000Z")
+        self.assertEqual(core.setting_get("sync_schema_tables"), ",".join(core.SYNC_TABLES))
+        core.setting_set("sync_pull_watermark", "2026-01-11T00:00:00.000Z")
+        core.setting_set("sync_last_full_pull", "2026-01-11T00:00:00.000Z")
+        core.ensure_sync_schema()
+        self.assertEqual(core.setting_get("sync_pull_watermark"), "2026-01-11T00:00:00.000Z")
+        self.assertEqual(core.setting_get("sync_last_full_pull"), "2026-01-11T00:00:00.000Z")
+
+    def test_changed_table_set_clears_watermarks(self):
+        core.setting_set("sync_pull_watermark", "2026-01-10T00:00:00.000Z")
+        core.setting_set("sync_last_full_pull", "2026-01-10T00:00:00.000Z")
+        core.setting_set("sync_schema_tables", "owners,properties")
+        core.ensure_sync_schema()
+        self.assertEqual(core.setting_get("sync_pull_watermark"), "")
+        self.assertEqual(core.setting_get("sync_last_full_pull"), "")
+
+    def test_upgrade_database_full_pulls_old_discounts(self):
+        prop = core.ex("INSERT INTO properties(name,created_at) VALUES(?,?)", ("Tower", core.now()))
+        unit = core.ex("INSERT INTO units(property_id,unit_no) VALUES(?,?)", (prop, "101"))
+        tid = core.ex("INSERT INTO tenants(name,created_at) VALUES(?,?)", ("A", core.now()))
+        cid = core.ex(
+            "INSERT INTO contracts(contract_no,unit_id,tenant_id,start_date,end_date,rent,cycle,"
+            "due_timing,status,vat_inclusive,apply_vat,contract_type,created_at) "
+            "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            ("C-1", unit, tid, "2026-01-01", "2026-12-31", 1000, "شهري",
+             "بداية الفترة", "نشط", "غير شامل", "لا", "إيراد", core.now()))
+        contract_uid = core.q1("SELECT uid FROM contracts WHERE id=?", (cid,))["uid"]
+        old = "2026-01-05T00:00:00.000Z"
+        remote = [{"tbl": "discounts", "uid": "disc-old", "deleted": False,
+                   "updated_at": old,
+                   "data": {"amount": 3000, "discount_date": "2026-01-03",
+                            "reason": "تسوية", "notes": "", "created_at": old,
+                            "voided": 0, "void_reason": "", "voided_at": None,
+                            "contract_uid": contract_uid}}]
+        # Old build: watermark already past the discount, schema marker missing.
+        core.setting_set("sync_pull_watermark", "2026-02-01T00:00:00.000Z")
+        core.setting_set("sync_last_full_pull", core.utc_now())
+        core.setting_set("sync_last_push", "2026-02-01T00:00:00.000Z")
+        core.ex("DELETE FROM settings WHERE key='sync_schema_tables'")
+        core.ensure_sync_schema()
+        seen = {}
+
+        class Client:
+            def pull(self, token, since=None):
+                seen["since"] = since
+                return remote if since is None else []
+
+            def push(self, token, records):
+                return 0, 0
+
+        core.cloud_sync_with_token(Client(), "tok")
+        self.assertIsNone(seen["since"])
+        self.assertEqual(core.tenant_account(tid)["discounts"][0]["amount"], core.D("3000.00"))
+        self.assertEqual(core.setting_get("sync_pull_watermark"), old)
+
+
 class CollectPushTest(unittest.TestCase):
     def test_live_and_tombstone_for_same_uid_deduped_to_newest(self):
         original = core.sync_export

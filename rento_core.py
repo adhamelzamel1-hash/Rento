@@ -4607,6 +4607,16 @@ def ensure_sync_schema():
                     INSERT OR REPLACE INTO sync_tombstones(tbl, uid, deleted_at)
                     VALUES('{tbl}', OLD.uid, strftime('%Y-%m-%dT%H:%M:%fZ','now'));
                 END""")
+        # A database upgraded from a build whose SYNC_TABLES lacked a table
+        # may have advanced its pull watermark past records the cloud holds
+        # for that table (e.g. discounts added in 4.1.6). Force one full pull
+        # whenever the synced table set changes.
+        tables_sig = ",".join(SYNC_TABLES)
+        row = con.execute("SELECT value FROM settings WHERE key='sync_schema_tables'").fetchone()
+        if not row or row[0] != tables_sig:
+            con.execute("INSERT OR REPLACE INTO settings(key,value) VALUES('sync_schema_tables',?)",
+                        (tables_sig,))
+            con.execute("DELETE FROM settings WHERE key IN ('sync_pull_watermark','sync_last_full_pull')")
         con.commit()
     finally:
         con.close()
