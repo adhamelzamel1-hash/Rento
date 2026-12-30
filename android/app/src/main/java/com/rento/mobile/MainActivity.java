@@ -105,6 +105,8 @@ public class MainActivity extends FragmentActivity {
         WebSettings ws = web.getSettings();
         ws.setJavaScriptEnabled(true);
         ws.setDomStorageEnabled(true);
+        // Honor the viewport meta width so tablets can scale the UI up.
+        ws.setUseWideViewPort(true);
         ws.setMediaPlaybackRequiresUserGesture(false);
         ws.setAllowFileAccess(false);
         ws.setSupportZoom(false);

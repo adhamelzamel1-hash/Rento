@@ -2,7 +2,47 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<script>
+(function () {
+  var BASE = 480, MAX = 1.9;
+  function isLandscape() {
+    if (screen.orientation && screen.orientation.type) return screen.orientation.type.indexOf("landscape") === 0;
+    if (typeof window.orientation === "number") return Math.abs(window.orientation) === 90;
+    return window.innerWidth > window.innerHeight;
+  }
+  function viewportContent() {
+    var w = Number(screen.width) || 0, h = Number(screen.height) || 0;
+    if (w < 1 || h < 1) { w = window.innerWidth || 1; h = window.innerHeight || 1; }
+    var shortSide = Math.min(w, h), longSide = Math.max(w, h);
+    var scale = Math.max(1, Math.min(MAX, shortSide / BASE));
+    if (scale <= 1.001) return "width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no";
+    var side = isLandscape() ? longSide : shortSide;
+    var width = Math.round(side / scale);
+    return "width=" + width + ", initial-scale=" + (side / width).toFixed(4) + ", viewport-fit=cover, user-scalable=no";
+  }
+  var content = viewportContent();
+  document.write('<meta name="viewport" content="' + content + '">');
+  if (!/^width=\d+/.test(content)) return;
+  var lastLandscape = isLandscape();
+  function onResize() {
+    if (isLandscape() === lastLandscape) return;
+    lastLandscape = isLandscape();
+    var meta = document.querySelector('meta[name="viewport"]');
+    if (!meta) { location.reload(); return; }
+    var next = viewportContent();
+    meta.setAttribute("content", next);
+    var want = Number((/^width=(\d+)/.exec(next) || [0, 0])[1]);
+    setTimeout(function () {
+      if (want && Math.abs(window.innerWidth - want) > 2) location.reload();
+    }, 300);
+  }
+  window.addEventListener("resize", onResize);
+  window.addEventListener("orientationchange", function () { setTimeout(onResize, 100); });
+  if (screen.orientation && screen.orientation.addEventListener) {
+    screen.orientation.addEventListener("change", onResize);
+  }
+})();
+</script>
 <meta name="theme-color" content="#0F1E3D">
 <meta name="mobile-web-app-capable" content="yes">
 <title>Rento</title>
