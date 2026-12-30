@@ -725,6 +725,7 @@ TRANSLATIONS["ar"].update({
     "renew_many_none": "لا يوجد عقد صالح للتجديد في التحديد.",
     "renew_many_done": "تم تجديد %s عقد.",
     "renew_many_failed": "%s عقد لم يُجدَّد:\n%s",
+    "pick_hint": "علّم ✓ على العقود اللي عايز تجددها ثم اضغط «تجديد عدة عقود»",
     "audit_تصدير Excel": "تصدير Excel", "audit_استيراد بيانات": "استيراد بيانات"
 })
 TRANSLATIONS["en"].update({
@@ -751,6 +752,7 @@ TRANSLATIONS["en"].update({
     "renew_many_none": "No renewable contract in the selection.",
     "renew_many_done": "Renewed %s contracts.",
     "renew_many_failed": "%s contracts were not renewed:\n%s",
+    "pick_hint": "Tick ✓ the contracts to renew, then click Renew multiple",
     "audit_تصدير Excel": "Export Excel", "audit_استيراد بيانات": "Import data"
 })
 

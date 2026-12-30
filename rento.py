@@ -23,7 +23,7 @@ from rento_core import _parse_sort_key
 UI_OK = "#15803D"
 UI_WARN = "#B45309"
 UI_DANGER = "#B91C1C"
-DESKTOP_VERSION = "4.2.7"
+DESKTOP_VERSION = "4.2.8"
 
 FONT_CANDIDATES = ("IBM Plex Sans Arabic", "Segoe UI")
 _FONT_FAMILY = None
@@ -874,11 +874,15 @@ class RPMSApp:
             for idx, item_id in enumerate(item for item in items if item in visible_items):
                 tree.move(item_id, "", idx)
                 tags = list(tree.item(item_id, "tags") or ())
+                if "pickedrow" in tags:
+                    continue
                 cleaned_tags = [t for t in tags if t not in ("oddrow", "evenrow")]
                 cleaned_tags.append("oddrow" if idx % 2 == 0 else "evenrow")
                 tree.item(item_id, tags=tuple(cleaned_tags))
 
         for col in cols:
+            if col == "pick":
+                continue
             tree.heading(col, command=lambda key=col: do_sort(key))
         return do_sort
 
@@ -935,7 +939,7 @@ class RPMSApp:
         panel._det = {"hint": hint, "cells": cells, "btns": btns}
         return panel
 
-    def make_table(self, title, columns, rows, on_add=None, on_edit=None, on_delete=None, extra_tree=None, delete_label=None, add_label=None, toolbar_extra=None, kpis=None, details=None):
+    def make_table(self, title, columns, rows, on_add=None, on_edit=None, on_delete=None, extra_tree=None, delete_label=None, add_label=None, toolbar_extra=None, kpis=None, details=None, checkable=False):
         self.clear()
         self.header(title)
         arabic = CURRENT_LANG == "ar"
@@ -984,7 +988,26 @@ class RPMSApp:
         displayed = list(dict.fromkeys(displayed))
         if arabic:
             displayed.reverse()
+        if checkable:
+            displayed = [col for col in displayed if col != "pick"]
+            if arabic:
+                displayed.append("pick")
+            else:
+                displayed.insert(0, "pick")
         tree = ttk.Treeview(frame, columns=keys, displaycolumns=displayed, show="headings")
+        tree.picked = set()
+        if checkable:
+            pick_scroll_bind = []
+
+            def scroll_to_pick(event=None):
+                if tree.winfo_width() <= 1:
+                    return
+                tree.xview_moveto(1.0 if arabic else 0.0)
+                if pick_scroll_bind:
+                    tree.unbind("<Configure>", pick_scroll_bind[0])
+                    pick_scroll_bind.clear()
+
+            pick_scroll_bind.append(tree.bind("<Configure>", scroll_to_pick, add="+"))
         numeric = {"amount", "cost", "rent", "total", "vat", "opening", "contracts", "area", "bed", "bath",
                    "remaining", "paid", "overdue", "credit", "price", "value", "balance",
                    "pending_net", "commission_pct", "deductions", "net", "gross"}
@@ -1000,6 +1023,7 @@ class RPMSApp:
         self.table_shell(frame, tree)
 
         selection_buttons = []
+        picked_buttons = []
 
         det_buttons = []
         if details_panel is not None:
@@ -1066,9 +1090,13 @@ class RPMSApp:
             button(t("edit"), lambda: on_edit(tree), "secondary", True)
             tree.bind("<Return>", lambda event: on_edit(tree) if tree.selection() else None)
             tree.bind("<Double-1>", lambda event: on_edit(tree)
-                      if tree.identify_region(event.x, event.y) == "cell" and tree.selection() else None)
-        for label, command, _ in extra_tree or ():
-            button(label, lambda cmd=command: cmd(tree), "secondary", True)
+                      if tree.identify_region(event.x, event.y) == "cell" and tree.selection()
+                      and not in_pick_column(event) else None)
+        for entry in extra_tree or ():
+            label, command = entry[0], entry[1]
+            control = button(label, lambda cmd=command: cmd(tree), "secondary", True)
+            if len(entry) > 3 and entry[3]:
+                picked_buttons.append(control)
         if on_delete:
             button(delete_label or t("delete"), lambda: on_delete(tree), "danger", True)
         has_actions = bool(actions.winfo_children())
@@ -1080,13 +1108,35 @@ class RPMSApp:
         else:
             actions.pack_forget()
 
+        def in_pick_column(event):
+            if not checkable:
+                return False
+            col = tree.identify_column(event.x)
+            try:
+                col_index = int(col[1:]) - 1
+            except ValueError:
+                return False
+            return 0 <= col_index < len(displayed) and displayed[col_index] == "pick"
+
         def update_actions(event=None):
             selection = tree.selection()
+            picked = getattr(tree, "picked", set()) if checkable else set()
             state = "normal" if selection else "disabled"
             for control in selection_buttons:
                 control.configure(state=state)
+            pick_state = "normal" if (selection or picked) else "disabled"
+            for control in picked_buttons:
+                control.configure(state=pick_state)
             if sel_count_lbl is not None:
-                sel_count_lbl.configure(text=(t("selected_count") % f"{len(selection):,}") if selection else "")
+                if picked:
+                    text = t("selected_count") % f"{len(picked):,}"
+                elif selection:
+                    text = t("selected_count") % f"{len(selection):,}"
+                elif checkable:
+                    text = t("pick_hint")
+                else:
+                    text = ""
+                sel_count_lbl.configure(text=text)
             render_details(selection)
 
         tree.bind("<<TreeviewSelect>>", update_actions)
@@ -1094,6 +1144,47 @@ class RPMSApp:
 
         tree.tag_configure("oddrow", background=TH["card"])
         tree.tag_configure("evenrow", background=TH["table_zebra"])
+        tree.tag_configure("pickedrow", background=TH["table_sel_bg"])
+        if checkable:
+            def set_picked(item, on):
+                cid = str(tree.item(item, "values")[0])
+                if on:
+                    tree.picked.add(cid)
+                    tree.set(item, "pick", "☑")
+                else:
+                    tree.picked.discard(cid)
+                    tree.set(item, "pick", "☐")
+                tags = [tg for tg in (tree.item(item, "tags") or ())
+                        if tg not in ("oddrow", "evenrow", "pickedrow")]
+                if on:
+                    tags.append("pickedrow")
+                else:
+                    tags.append("evenrow" if tree.index(item) % 2 else "oddrow")
+                tree.item(item, tags=tuple(tags))
+
+            def on_tree_click(event):
+                if not in_pick_column(event):
+                    return None
+                item = tree.identify_row(event.y)
+                if not item:
+                    return None
+                set_picked(item, str(tree.item(item, "values")[0]) not in tree.picked)
+                update_actions()
+                return "break"
+
+            def toggle_all_picked():
+                visible = list(tree.get_children(""))
+                if not visible:
+                    return
+                all_on = all(str(tree.item(item, "values")[0]) in tree.picked for item in visible)
+                for item in visible:
+                    set_picked(item, not all_on)
+                update_actions()
+
+            tree.bind("<Button-1>", on_tree_click, add="+")
+            tree.bind("<Double-1>", on_tree_click, add="+")
+            tree.heading("pick", command=toggle_all_picked)
+
         status_labels = {t("active_status"), t("voided_status"), t("paid"), t("overdue"),
                          t("inst_paid"), t("inst_overdue"), t("inst_partial"), t("inst_upcoming"),
                          t("due_today"), t("due_within_7"), t("opening_balance_due")}
@@ -1106,10 +1197,14 @@ class RPMSApp:
         for index, values in enumerate(rows):
             values = tuple(("● " + str(v)) if (isinstance(v, str) and v in status_labels) else v
                            for v in values)
+            if checkable:
+                values = values + ("☐",)
             item = tree.insert("", "end", values=values, tags=("evenrow" if index % 2 else "oddrow",))
             searchable[item] = " ".join(str(value if value is not None else "").casefold() for value in values)
         all_items = list(searchable)
         self.enable_tree_sorting(tree, all_items_ref=all_items)
+        if checkable:
+            tree.heading("pick", command=toggle_all_picked)
 
         footer = tk.Frame(frame, bg=TH["card"])
         footer.grid(row=2, column=0, columnspan=2, sticky="ew")
@@ -1139,10 +1234,20 @@ class RPMSApp:
             hidden_selection = set(tree.selection()).difference(visible)
             if hidden_selection:
                 tree.selection_remove(*hidden_selection)
+            if checkable:
+                visible_ids = {str(tree.item(item, "values")[0]) for item in visible}
+                for item in all_items:
+                    cid = str(tree.item(item, "values")[0])
+                    if cid in tree.picked and cid not in visible_ids:
+                        tree.picked.discard(cid)
+                        tree.set(item, "pick", "☐")
+                        tags = tuple(tag for tag in tree.item(item, "tags") if tag != "pickedrow")
+                        tree.item(item, tags=tags + ("oddrow",))
             tree.set_children("", *visible)
             for index, item in enumerate(visible):
                 tags = tuple(tag for tag in tree.item(item, "tags") if tag not in ("oddrow", "evenrow"))
-                tree.item(item, tags=tags + ("evenrow" if index % 2 else "oddrow",))
+                if "pickedrow" not in tags:
+                    tree.item(item, tags=tags + ("evenrow" if index % 2 else "oddrow",))
             count.configure(text=f"{t('count')}  {len(visible):,} / {len(all_items):,}")
             empty.configure(text=t("no_data") if not visible else "")
             if not visible:
@@ -4774,11 +4879,22 @@ class RPMSApp:
             s = tree.selection()
             if s: self.renew_contract_dialog(tree.item(s[0])["values"][0], after=self.contracts)
         def renew_many(tree):
-            s = tree.selection()
-            if not s: return
+            picked = set(getattr(tree, "picked", set()) or ())
+            if not picked:
+                picked = {str(tree.item(item)["values"][0]) for item in tree.selection()}
+            if not picked:
+                messagebox.showwarning(t("error"), t("renew_many_none"), parent=self.root); return
+            def cid_order(value):
+                try:
+                    return int(value)
+                except (TypeError, ValueError):
+                    return 0
             valid, blocked = [], []
-            for item in s:
-                r = q1("SELECT * FROM contracts WHERE id=?", (tree.item(item)["values"][0],))
+            for cid in sorted(picked, key=cid_order):
+                try:
+                    r = q1("SELECT * FROM contracts WHERE id=?", (int(cid),))
+                except (TypeError, ValueError):
+                    r = None
                 if not r: continue
                 if r["status"] == "ملغي":
                     blocked.append((r["contract_no"], t("cannot_renew_cancelled"))); continue
@@ -4849,7 +4965,7 @@ class RPMSApp:
                 self.contracts()
             self.open_form(t('record_payment'), self.payment_fields(contracts_list),
                            {"contract_id": cid, "method": "نقدي", "pay_date": today_s()}, save_payment)
-        self.make_table(f"📄 {t('contracts')}", [("id", t('id'), 50), ("no", t('contract'), 100), ("vat", t('vat'), 110), ("total", t('total_after_vat'), 160), ("status", t('status'), 90), ("party", t('party'), 210), ("unit", t('unit'), 155), ("period", t('period'), 180), ("type", t('type'), 85)], [crow(r) for r in rows], add, edit, delete, extra_tree=[(f"🔄 {t('renew_contract')}", renew, TH["accent"]), (f"⇄ {t('renew_many')}", renew_many, TH["navy"])], kpis=kpis,
+        self.make_table(f"📄 {t('contracts')}", [("id", t('id'), 50), ("no", t('contract'), 100), ("vat", t('vat'), 110), ("total", t('total_after_vat'), 160), ("status", t('status'), 90), ("party", t('party'), 210), ("unit", t('unit'), 155), ("period", t('period'), 180), ("type", t('type'), 85), ("pick", "✓", 46)], [crow(r) for r in rows], add, edit, delete, extra_tree=[(f"🔄 {t('renew_contract')}", renew, TH["accent"]), (f"⇄ {t('renew_many')}", renew_many, TH["navy"], True)], kpis=kpis, checkable=True,
                         details={
                             "title": t("contract_details"),
                             "fields": lambda v: [
